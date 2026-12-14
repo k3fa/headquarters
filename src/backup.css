@@ -1,0 +1,54 @@
+.backup-options,
+.unlock-backup {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink);
+}
+.backup-options .muted {
+  font-size: 0.84375rem;
+  margin-top: 4px;
+}
+.backup-options fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+}
+.backup-options legend {
+  padding: 0;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.backup-options fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.backup-options fieldset input {
+  margin-top: 2px;
+}
+.backup-options fieldset small {
+  display: block;
+  color: var(--muted);
+}
+.backup-options .hq-check,
+.unlock-backup .hq-check {
+  margin: 0;
+  min-height: 28px;
+  cursor: pointer;
+}
+.backup-options .actions,
+.unlock-backup .actions {
+  margin-top: 4px;
+}
+.backup-options .error:empty,
+.unlock-backup .error:empty {
+  display: none;
+}
+.backup-options input[aria-invalid='true'],
+.unlock-backup input[aria-invalid='true'] {
+  border-color: var(--danger);
+}

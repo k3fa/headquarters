@@ -1,0 +1,475 @@
+/* Shared planning components */
+.planning-panel,
+.planning-page,
+.planning-editor,
+.planning-task-info,
+.planning-agenda-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planning-panel button:not(.btn, .icon-btn),
+.planning-page button:not(.btn, .icon-btn) {
+  color: inherit;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  font: inherit;
+}
+.planning-page button[aria-pressed] {
+  transition: none;
+}
+.planning-panel.panel,
+.planning-page .panel {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 0;
+  box-shadow: none;
+}
+.planning-panel.panel {
+  --planning-inset: 22px;
+  padding: 12px var(--planning-inset) 0;
+  display: flex;
+  flex-direction: column;
+}
+.planning-panel-heading,
+.planning-panel-heading h2,
+.planning-panel-actions,
+.planning-progress,
+.planning-stepper,
+.planning-blank,
+.planning-details,
+.planning-project,
+.planning-work-actions,
+.planning-work-title,
+.planning-task-section h2,
+.planning-task-section h2 button,
+.planning-editor .planning-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.planning-panel-heading {
+  min-height: 42px;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.planning-panel-heading h2,
+.planning-task-section h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.planning-panel-heading h2 svg {
+  flex: none;
+  color: var(--blue);
+}
+.planning-panel-actions {
+  gap: 10px;
+  margin-right: -6px;
+}
+.planning-progress,
+.planning-panel .planning-today,
+.planning-details,
+.planning-agenda-time,
+.planning-priority-time,
+.planning-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1.4;
+}
+.planning-progress,
+.planning-agenda-time,
+.planning-priority-time,
+.planning-count {
+  font-variant-numeric: tabular-nums;
+}
+.planning-progress {
+  gap: 6px;
+  white-space: nowrap;
+}
+.planning-stepper {
+  gap: 2px;
+  flex-shrink: 0;
+}
+.planning-stepper.compact {
+  margin-right: -6px;
+}
+.planning-stepper.compact .icon-btn,
+.planning-panel-actions .icon-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+}
+.planning-panel .planning-stepper button.planning-today {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 0 6px;
+  min-height: 30px;
+}
+.planning-panel-content {
+  flex: 1;
+}
+.planning-panel button.planning-panel-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  border-top: 1px solid var(--line);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 550;
+}
+.planning-priority,
+.planning-work-row,
+.planning-panel button.planning-agenda-row,
+.planning-page button.planning-agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 60px;
+  width: 100%;
+  padding: 10px 0;
+}
+.planning-priority + .planning-priority,
+.planning-work-row + .planning-work-row,
+.planning-panel button.planning-agenda-row + .planning-agenda-row,
+.planning-page button.planning-agenda-row + .planning-agenda-row {
+  border-top: 1px solid var(--line);
+}
+.planning-panel button.planning-task-check,
+.planning-page button.planning-task-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 38px;
+  margin: 0 -7px;
+  border-radius: 9px;
+}
+.planning-task-check > span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #8190a7;
+  border-radius: 50%;
+}
+.planning-task-check[aria-checked='true'] > span {
+  background: #275cda;
+  color: #fff;
+  border-color: #275cda;
+}
+.planning-panel .planning-task-info,
+.planning-page .planning-task-info {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+.planning-row-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--ink);
+  letter-spacing: -0.008em;
+  overflow-wrap: anywhere;
+}
+.done .planning-row-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.planning-flag {
+  flex: none;
+  color: var(--orange);
+}
+.planning-details {
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.planning-details:empty {
+  display: none;
+}
+.planning-project {
+  min-width: 0;
+  gap: 6px;
+}
+.planning-project::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--planning-color);
+}
+.planning-overdue {
+  color: var(--danger);
+}
+.planning-agenda-time {
+  flex: 0 0 150px;
+  white-space: nowrap;
+}
+.planning-agenda-row.compact .planning-agenda-time {
+  flex-basis: 68px;
+}
+.planning-agenda-title {
+  flex: 1;
+  position: relative;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.planning-agenda-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - 17px);
+  width: 3px;
+  height: 34px;
+  background: var(--planning-color);
+  border-radius: 3px;
+}
+.planning-now {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.planning-blank {
+  min-height: 160px;
+  height: 100%;
+  padding: 20px;
+  color: var(--muted);
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Task groups and status controls */
+.planning-segments {
+  display: inline-flex;
+  align-items: center;
+  background: var(--subtle);
+  padding: 4px;
+  gap: 2px;
+  border-radius: 12px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.planning-page .planning-segments button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  border-radius: 9px;
+  min-height: 32px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.planning-page .planning-segments button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.planning-filters {
+  margin-bottom: 20px;
+}
+.planning-task-section {
+  padding: 14px 22px 8px;
+  min-width: 0;
+}
+.planning-task-section + .planning-task-section {
+  border-top: 1px solid var(--line);
+}
+.planning-task-section h2 {
+  min-height: 36px;
+}
+.planning-task-section h2 button {
+  min-height: 36px;
+  width: 100%;
+}
+.planning-work-title {
+  min-width: 0;
+  max-width: 100%;
+}
+.planning-work-row {
+  min-height: 68px;
+}
+.planning-work-actions {
+  flex: none;
+}
+.planning-work-actions select {
+  min-height: 34px;
+  width: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 4px 32px 4px 8px;
+}
+.planning-editor .planning-checkbox {
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.planning-editor .planning-checkbox input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #275cda;
+}
+.planning-editor .field,
+.planning-editor :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.planning-editor-actions .danger {
+  margin-right: auto;
+}
+.planning-error {
+  color: var(--danger);
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .planning-panel button.planning-panel-link:hover,
+  .planning-panel .planning-stepper button.planning-today:hover {
+    color: var(--blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .planning-task-info:hover .planning-row-title,
+  .planning-agenda-row:hover .planning-row-title,
+  .planning-page .planning-segments button:hover,
+  .planning-page .planning-task-section h2 button:hover {
+    color: var(--blue);
+  }
+  .planning-task-check:hover > span {
+    border-color: var(--blue);
+  }
+}
+
+@media (max-width: 779px) {
+  .planning-panel.panel {
+    --planning-inset: 16px;
+  }
+  .planning-panel-actions .icon-btn,
+  .planning-stepper.compact .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .planning-panel .planning-stepper button.planning-today,
+  .planning-page .planning-segments button,
+  .planning-editor .planning-checkbox,
+  .planning-task-section h2 button,
+  .planning-work-actions select {
+    min-height: 40px;
+  }
+  .planning-page .planning-segments button {
+    padding-inline: 9px;
+  }
+  .planning-panel button.planning-task-check,
+  .planning-page button.planning-task-check {
+    flex-basis: 40px;
+    height: 40px;
+    margin: 0 -11px;
+  }
+  .planning-task-section {
+    padding-inline: 16px;
+  }
+  .planning-panel-actions {
+    gap: 4px;
+    margin-right: -9px;
+  }
+  .planning-stepper.compact {
+    margin-right: -10px;
+  }
+  .planning-stepper.compact,
+  .planning-panel-heading {
+    gap: 0;
+  }
+  .planning-blank {
+    min-height: 132px;
+  }
+}
+@media (max-width: 639px) {
+  .planning-editor :is(input, textarea, select),
+  .planning-work-actions select {
+    font-size: 16px;
+  }
+  .planning-work-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .planning-work-row .planning-task-info {
+    min-height: 40px;
+  }
+  .planning-work-actions {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .planning-work-actions select {
+    max-width: 100%;
+  }
+  .planning-page .planning-segments {
+    display: flex;
+  }
+  .planning-page .planning-segments button {
+    flex: 1;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .planning-panel button.planning-agenda-row,
+  .planning-page button.planning-agenda-row {
+    gap: 8px;
+  }
+  .planning-page .planning-agenda-time {
+    flex-basis: 74px;
+    white-space: normal;
+  }
+  .planning-agenda-title {
+    padding-left: 12px;
+  }
+  .planning-editor-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 379px) {
+  .planning-panel-heading h2 {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .planning-panel button.planning-panel-link {
+    min-height: 44px;
+  }
+  .planning-panel-actions {
+    gap: 0;
+  }
+  .planning-progress {
+    gap: 4px;
+  }
+  .planning-page .planning-filters button {
+    font-size: 12.5px;
+    padding-inline: 4px;
+  }
+  .planning-priority {
+    gap: 8px;
+  }
+}

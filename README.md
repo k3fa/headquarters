@@ -1,0 +1,108 @@
+# Headquarters
+
+Headquarters is a local-first daily workspace for one person. It combines a planner, an editable brief and a chat that proposes changes for review. It comes with fictional sample records so the first launch works offline. Use **Settings → Start fresh** before entering personal data.
+
+## Get started
+
+For an extracted release, read [START HERE.txt](START%20HERE.txt). The Mac, Windows and Linux platform packages include Node.js. The smaller portable ZIP needs a trusted installation of Node.js 22.18 or newer. There is no npm install step to run a release.
+
+Run the launcher for your platform. It opens [Headquarters on your computer](http://127.0.0.1:4317). Keep the terminal window open. All application code and art live in the package. You can also install the web app through a supporting browser. To use ChatGPT plan access or Ollama, use the local companion.
+
+The desktop launchers check for a compatible Node.js version and compare the extracted app and companion files with the hashes in `release.json`. If they report incomplete or mixed files, extract the entire download into a new folder. Always compare the ZIP against the checksum from your download source before opening it. The hashes inside the ZIP help detect extraction problems, but they cannot authenticate its publisher.
+
+## A first day
+
+1. Explore the sample or clear it in Settings. Add an event, a priority and a project under **New**. Mark tasks done from the brief. Use the date controls to move through the calendar.
+2. Open **Connections**. Add a note, import a text file, or import an ICS calendar. Review the count and skipped items before saving. A linked file is checked only when you explicitly refresh it on a compatible device.
+3. Use the local planner to ask “What needs attention?” or “Find time to focus”. Try “Add a task to draft the agenda tomorrow” and approve the proposal only if it looks right.
+4. For an AI model, select **Connections** and choose a provider. After sign-in, open **AI chat** and use the paperclip to select and inspect the information to include. The brief composer opens a draft without sending it.
+5. Use **Work plan** for longer lists, **Feed** for reading and comments, **Projects** for milestones, **Career** for a record of work, and **Leadership** for goals and reflections. **Updates** covers seven days and **History** retains the latest 500 logged changes. Search with Control-K or Command-K.
+
+## Searching multilingual records
+
+Search recognizes equivalent Unicode spellings, including precomposed and combining characters. Feed and History also match Latin letters without their accents. Japanese voicing marks and Hindi vowel signs remain distinct. Searches leave the original record text intact.
+
+## Changes for review
+
+Select one or more open tasks with **Add context → Choose individual tasks** in Chat. With the local planner, the default scope already includes the workspace on this device. Connected models start with no workspace data. Inspect the preview before sending. A task’s name, open status, priority, date, time and short reference can be shared. Its private notes, external link and internal record ID stay out of the task selection.
+
+Try “Move Review homepage concepts to tomorrow at 2 PM” in the sample, then “Mark Review homepage concepts as done”. Edit requests support one exact task title at a time. An ambiguous title needs a narrower selection. Apply only after checking Current and Proposed. Changing a task or leaving the review context can invalidate a suggestion. After reopening the app, ask again for any unfinished edit. You can still discard the old suggestion. Chat proposals cannot delete records.
+
+## Working offline and across tabs
+
+- If another tab edits or deletes a record you have open, check the warning before saving. **Save as new** keeps an independent copy where available. For records tied to another item, use **Copy text** before loading the latest version.
+- If a save fails, keep the tab open and choose **Try saving again**. If another tab has already saved changes, **Export a copy** saves this tab’s workspace as plain, unencrypted JSON. Protect that file. Copy any unfinished form or chat text separately before choosing **Load latest**. After a reset or restore in another tab, use **Copy draft** to keep the text.
+- If browser storage is cleared, an open tab can still have a copy. Choose **Save on this device** to keep it. A new tab may have already started a fresh workspace, so check for changes first.
+- On a supported browser, offline use requires a successful first load and enough storage to cache the app. Headquarters checks the downloaded files against the build before installing an update. Save your work and close all older Headquarters tabs and app windows to switch to the new version.
+
+## Moving data between installations
+
+- **Settings → Export backup** offers an encrypted JSON file by default. Use a strong unique passphrase with 12 or more non-space characters and a maximum of 1,024 characters. Spaces are preserved. Save the passphrase separately. It cannot be recovered by Headquarters. Only the exported copy is protected. The live workspace, any plain exports and emergency recovery copies remain readable on disk.
+- Select **Restore backup**, choose the JSON file, and unlock it if prompted. Review the record counts before confirming replacement. Old plain JSON backups are also accepted. The backup includes saved conversations and history. Provider sessions and linked file permissions stay outside it.
+- Encryption uses the browser’s Web Crypto API. Each export gets a new random 16-byte salt and 12-byte nonce. PBKDF2 with SHA-256 and 600,000 iterations derives a 256-bit AES-GCM key. The format name is authenticated alongside the ciphertext with a 128-bit tag. No passphrase is stored in the workspace or sent to a server.
+- The workspace can hold up to 4,000,000 UTF-16 code units in its serialized JSON. This includes the space used by field names, punctuation and escaped text. Most lists allow 10,000 records each. A chat can hold 5,000 messages. Browser storage quotas can be lower.
+- If edits exceed a limit, the last readable workspace stays on the device. Keep the tab open. Use **Export a copy** for an unencrypted emergency copy of the current data. Reduce the over-limit collection or content in the app and confirm that the warning clears before closing. An oversized recovery copy must be reduced to fit the limits before restore.
+- Choose UTF-8 files for backups, text imports and calendars. If a backup contains duplicate JSON keys or malformed UTF-8, use an intact copy or export it again from the source. A failed import leaves the current data in place.
+- **Calendar → Export** saves a plain ICS file for the visible range or all events. Review locations and notes before sharing. Times follow the local clock in the receiving calendar. Exported occurrences are independent events. This copies your schedule once and does not set up a live subscription.
+
+## Provider choices
+
+| Option | What it uses | Availability |
+|---|---|---|
+| Local planner | Built-in scheduling and search rules | No account or model required |
+| ChatGPT | Sign in at OpenAI and consent to eligible plan or credit usage | Local companion, subject to OpenAI eligibility and limits |
+| OpenRouter | Authorize on OpenRouter and select a model | Separate billing and third-party policies. The tab forgets the key on reload |
+| Ollama | A compatible chat model already installed on the same computer | Local companion. Connect explicitly to check installed models |
+
+An existing subscription to another product does not automatically cover API usage. No provider is asked to sign in through a Headquarters password form. There is no fallback to a different paid service. See [connection setup, privacy and provider references](companion/README.md).
+
+## Scope and privacy
+
+- Records are stored in this browser profile and origin in plain text. Use on a trusted device. Web, local and other devices have independent data. Export a private JSON backup before removing browser data, switching installations or replacing a workspace.
+- Clearing a sample also removes edits. Restore replaces the workspace. Both require confirmation. Exported backups contain records and conversations, excluding provider credentials and file handles.
+- Daily priorities, conflicts, milestones, reading order and recent changes derive from local records. The app has no background access to mail, workspaces, bank accounts, shared drives or live calendars. Reading a file does not enable future access unless you explicitly link it.
+- Text, Markdown and CSV import as searchable notes. Calendar imports expand repeating events from 14 days back through 180 days ahead, with a limit of 500 events per file. Very frequent repeats, unsupported zones and invalid entries may be skipped. Review the preview before saving.
+- For a recurring event, Headquarters applies the calendar’s time zone, exclusions and moved or cancelled occurrences before saving local times. An occurrence generated during a missing hour is skipped. A repeated local hour defaults to its first occurrence unless the file specifies an exact instant. Headquarters stores wall-clock times at minute precision, so after import it cannot distinguish two identical clock readings or retain the original offset. Durations on the schedule can differ from elapsed time on a clock-change day.
+- Importing a calendar again skips duplicates. For a linked file, **Refresh** can update an unchanged meeting using its original occurrence ID. It preserves local edits and keeps previously saved events that have since been removed or cancelled at the source. Review those copies separately.
+- Unsent chat and brief drafts stay in the same tab during sign-in. They are removed on return and accepted for up to ten minutes. Context selections reset on a provider or thread change.
+- A remote provider receives the prompt, current local date and time, assistant instructions, selected context and recent turns disclosed by the chat interface. A model cannot run commands or directly write records. Review proposals before applying. Automatic summaries can be wrong.
+- In **Add context**, turning off recent messages keeps them off for this chat with the current provider, account and model. **Clear all** also turns them off. Re-enabling starts with future turns. **Earlier messages in this chat** is a separate choice to include saved history. When retrying an unanswered question, the app includes that question once.
+- If your ChatGPT account changes in another tab, check the active account in **Connections** before sending again. Headquarters won’t transfer an outstanding request to a different account. A rejected or expired model-list request can trigger one renewal. A submitted prompt is never replayed automatically.
+- The app has no analytics. Provider sessions are separate from records. Disconnect in Connections and review the provider’s own usage and key settings.
+- The local companion binds only to 127.0.0.1. Never expose it over a network. ChatGPT sign-in uses the locally hosted public-client flow. Hosting the app with direct plan access requires separate provider approval.
+- Browser storage quotas vary. A warning means recent changes may only exist in memory. Export a copy before leaving. Use a separate browser profile for each person.
+
+## Build and verification
+
+Use a current Node.js 24 LTS release and npm. From the source directory run the following commands.
+
+```sh
+npm ci
+npm run build
+npm test
+node --test companion/test/*.test.mjs
+node companion/server.mjs --open
+```
+
+In another terminal, run `npm run e2e` with Chromium installed. Set HQ_BROWSER if the browser is outside the default location. The provider smoke tests use stubbed endpoints and temporary data. Run `HQ_DIST_SMOKE=1 CHROMIUM_PATH=/usr/bin/chromium node --test companion/test/chromium.smoke.mjs` on Linux. Live sign-in, eligibility and billing require a provider account. For an optional real local test with a model you have already installed, use `HQ_MODEL=qwen2.5:1.5b node scripts/live-local.mjs`. It opens an isolated sample workspace and checks a proposed task using the actual local model. Set `HQ_REVIEW_EDITS=1` as well to check a reviewed reschedule and completion with that same model. Results can vary.
+
+## Rebuilding the downloads
+
+Run `npm ci` with the supplied lockfile, then run the following commands with Node.js 24 LTS, npm and Python 3.10 or later. The release checks also need Chromium.
+
+```sh
+npm run package
+npm run test:release
+```
+
+The first command stages a fresh build, verifies its assets and creates `dist/Headquarters.zip` and `dist/SHA256SUMS.txt`. Hosting uses the static files in dist. The second command checks the archive, runs packaging regressions on temporary copies and downloads the ZIP through both installation views in a local test browser. Set HQ_BROWSER to a Chromium executable if needed.
+
+The package includes the source paths reviewed in `scripts/release-files.txt`. Keep this sorted list up to date when adding, moving or removing source files. The review test compares the list against the Git index in a checkout. Unlisted source files stay out of the ZIP. Unexpected files in public or the built app stop packaging. Run builds from a clean checkout without private data or local environment overrides. Run the launcher from a freshly extracted ZIP after modifying and rebuilding the app.
+
+To generate all five editions, use `python3 scripts/release.py --runtimes /path/to/runtimes --out /path/to/downloads` after `npm run package`. The script expects extracted darwin-arm64, darwin-x64 and linux-x64 folders with the official node-v24.24.0- prefix, plus a win-x64 directory containing node.exe and LICENSE. Verify the distributions against the official [Node.js checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt). The packaging script also checks the exact executables and licenses. Update their pinned SHA-256 hashes together with the Node version.
+
+To compare repeated releases, use the same lockfile, Node, Python, zlib and runtime files. Compare the SHA-256 checksums in each output directory. Archive ordering, timestamps and executable flags are fixed. Different tool or compression versions can still change the bytes.
+
+## Components and credits
+
+React, React DOM, Scheduler, Lucide, Zod and ICAL.js are distributed with their respective licenses in the release. Inter and Source Serif 4 are bundled with their SIL Open Font Licenses in public. The alpine artwork and Headquarters mark were created for this prototype. The sign-in marks belong to [OpenAI](https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-white.svg) and [OpenRouter](https://openrouter.ai/brand/logos/transparent/glyph/svg/glyph-ink.svg). No provider endorsement is implied.

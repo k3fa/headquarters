@@ -1,0 +1,38 @@
+{
+  "name": "headquarters",
+  "version": "0.2.5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build && node scripts/build-sw.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "vite preview",
+    "e2e": "playwright test",
+    "package": "npm run check && python3 scripts/release.py --build",
+    "test:release": "python3 -B tests/release_test.py && node --test tests/download.smoke.mjs",
+    "start": "node companion/server.mjs --open"
+  },
+  "dependencies": {
+    "ical.js": "2.2.1",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "fflate": "0.8.4",
+    "prettier": "3.10.3",
+    "sharp": "0.35.6",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}
