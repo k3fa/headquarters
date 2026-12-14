@@ -124,6 +124,26 @@ test.describe('Mac app updates', () => {
     expect(bridge.calls).toEqual([metadata])
   })
 
+  test('the menu and a canceled picker restore focus while WebKit pauses animation frames', async ({
+    page,
+    bridge,
+  }) => {
+    const picker = Promise.withResolvers<never>()
+    bridge.choose = () => picker.promise
+    await page.goto('/#/brief')
+    await page.getByRole('textbox', { name: 'Ask HQ anything' }).focus()
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1
+    })
+    await menu(page)
+    await expect(heading(page)).toBeFocused()
+    await zip(page).press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    picker.reject(new Error('cancelled'))
+    await expect(zip(page)).toBeFocused()
+    expect(bridge.calls).toEqual([metadata, choose])
+  })
+
   for (const [path, label, section] of [
     ['brief', 'Ask HQ anything', 'Daily brief'],
     ['chat', 'Message', 'AI chat'],

@@ -362,3 +362,24 @@ for (const mode of ['Clear workspace', 'Restore backup']) {
     expect(unexpected).toEqual([])
   })
 }
+
+test('Queued sync starts promptly after a blocking dialog finishes closing', async ({ page }) => {
+  const { pages, unexpected } = await app(page, () => undefined)
+  await discover(page)
+  await select(page, 'Mail account').selectOption(mail.id)
+  await page.evaluate(() => {
+    const pending = document.createElement('dialog')
+    pending.open = true
+    pending.dataset.blocking = 'true'
+    pending.hidden = true
+    document.body.append(pending)
+  })
+  await button(page, 'Start syncing').click()
+  await expect(row(page, mail.label)).toBeVisible()
+  await page.waitForTimeout(450)
+  expect(pages()).toEqual([])
+  await page.evaluate(() => document.querySelector('dialog[hidden][data-blocking]')?.remove())
+  await expect(row(page, mail.label)).toContainText('1 message')
+  expect(pages()).toHaveLength(1)
+  expect(unexpected).toEqual([])
+})

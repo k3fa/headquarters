@@ -170,7 +170,12 @@ export class SyncEngine {
     this.running = true
     let more = false
     try {
-      if (document.querySelector('dialog[open][data-blocking]')) return
+      if (document.querySelector('dialog[open][data-blocking]')) {
+        // connect() queues a read before React closes its blocking dialog.
+        // Keep the queued read on the short timer while the dialog closes.
+        more = this.requested.size > 0
+        return
+      }
       if (!this.matches()) return
       const run = async () => {
         if (!this.matches()) return

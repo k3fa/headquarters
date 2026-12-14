@@ -292,6 +292,9 @@ function matchBodies(tx: IDBTransaction, options: Query, needle: string, done: (
   function scan(range?: IDBKeyRange) {
     const batch = store.getAll(range, 128)
     batch.onsuccess = () => {
+      // A success event can be queued before cancellation but delivered
+      // after abort(). Do not start another batch or cursor in that state.
+      if (options.signal?.aborted) return
       const rows: Body[] = batch.result
       for (const row of rows) {
         if (row.at >= from && row.at < until && searchKey(row.text).includes(needle))
@@ -349,6 +352,7 @@ export async function queryItems(options: Query = {}): Promise<Results> {
         const request = index.openCursor(range, ascending ? 'next' : 'prev')
         let skip = filter ? 0 : offset
         request.onsuccess = () => {
+          if (signal?.aborted) return
           const cursor = request.result
           if (!cursor || (!filter && results.items.length >= limit)) return done(results)
           if (skip) {

@@ -299,3 +299,38 @@ test('Aborting the final write rolls back the page, stale row sweep and cursor t
   }, mail)
   expect(result).toEqual([true, 'restore-me', true, 'Still available', false])
 })
+
+test('Canceling a search with a queued result never reads the aborted transaction', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await open(page)
+  const results = await page.evaluate(async (mail) => {
+    const api = window.hqTestDb
+    await api.addSources([mail])
+    const [source] = await api.listSources()
+    await api.savePage(source, [{ id: 'first', title: 'A', text: 'body', at: 1 }], '')
+    // Cancel immediately before the success listener runs, as can happen when
+    // a result is already queued and the user changes the query or navigates.
+    const cursor = new AbortController()
+    const original = IDBIndex.prototype.openCursor
+    IDBIndex.prototype.openCursor = function (...args) {
+      const request = original.apply(this, args)
+      request.addEventListener('success', () => cursor.abort(), { once: true })
+      return request
+    }
+    const first = await api.queryItems({ signal: cursor.signal }).catch((e) => e.name)
+    IDBIndex.prototype.openCursor = original
+    const bodies = new AbortController()
+    const getAll = IDBObjectStore.prototype.getAll
+    IDBObjectStore.prototype.getAll = function (...args) {
+      const request = getAll.apply(this, args)
+      if (this.name === 'bodies') request.addEventListener('success', () => bodies.abort(), { once: true })
+      return request
+    }
+    const second = await api.queryItems({ search: 'body', signal: bodies.signal }).catch((e) => e.name)
+    IDBObjectStore.prototype.getAll = getAll
+    return [first, second, (await api.queryItems({ search: 'body' })).total]
+  }, mail)
+  expect(results).toEqual(['AbortError', 'AbortError', 1])
+  expect(errors).toEqual([])
+})

@@ -74,11 +74,10 @@ export function AppUpdates({ editing }: { editing: boolean }) {
   }, [])
   useLayoutEffect(() => {
     if (!info || target !== 'updates') return
-    const frame = requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true })
-      heading.current?.closest('section')?.scrollIntoView({ block: 'center' })
-    })
-    return () => cancelAnimationFrame(frame)
+    // The native menu can open Settings while WebKit is throttling frames.
+    // The heading is mounted as soon as the local metadata arrives.
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.closest('section')?.scrollIntoView({ block: 'center' })
   }, [target, info])
   useLayoutEffect(() => {
     if (!error && !status) return
@@ -95,11 +94,7 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     if (phase !== 'idle' || !restoreFocus.current) return
     const previous = restoreFocus.current
     restoreFocus.current = null
-    const id = requestAnimationFrame(() => {
-      if (!active.current && previous.isConnected && !previous.disabled)
-        previous.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(id)
+    if (!active.current && previous.isConnected && !previous.disabled) previous.focus({ preventScroll: true })
   })
   useLayoutEffect(() => {
     if (!menu || !info) return
