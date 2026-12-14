@@ -5,6 +5,7 @@ import type { HQEvent } from '../types'
 import { displayTime } from '../utils'
 import { partitionIntervals } from './calendarMath'
 import { calendarRouteFor, DAY, eventInterval, eventsForDates, timeOf } from './logic'
+import { calendarLabel, useInspectEvent } from './connected'
 import { dayLabel, eventTime, itemColor } from './shared'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
@@ -27,13 +28,15 @@ function placeEvents(events: HQEvent[], date: string, compact: boolean) {
 }
 
 function TimedEvents({ date, events, compact }: { date: string; events: HQEvent[]; compact: boolean }) {
-  const { open, now, today } = useHQ()
+  const { now, today } = useHQ()
+  const inspect = useInspectEvent()
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   return (
     <>
       {placeEvents(events, date, compact).map(({ item, column, columns }) => {
         const { event, start, end } = item
         const timing = eventTime(event, date)
+        const fullLabel = [event.title, timing, calendarLabel(event)].filter(Boolean).join(' · ')
         return (
           <button
             key={event.id}
@@ -46,11 +49,13 @@ function TimedEvents({ date, events, compact }: { date: string; events: HQEvent[
               left: (column / columns) * 100 + '%',
               width: 'calc(' + 100 / columns + '% - 2px)',
             }}
-            onClick={() => open({ kind: 'event', id: event.id })}
-            aria-label={end - start < 43 ? event.title + ', ' + timing : undefined}
-            title={event.title + ' · ' + timing}
+            onClick={() => inspect(event)}
+            aria-label={
+              calendarLabel(event) ? fullLabel : end - start < 43 ? event.title + ', ' + timing : undefined
+            }
+            title={fullLabel}
           >
-            <span>{event.title}</span>
+            <span>{[event.title, calendarLabel(event)].filter(Boolean).join(' · ')}</span>
             {end - start >= 43 && <span className="planning-grid-timing">{timing}</span>}
           </button>
         )
@@ -66,12 +71,21 @@ function TimedEvents({ date, events, compact }: { date: string; events: HQEvent[
   )
 }
 
-export function TimeGrid({ dates, compact }: { dates: string[]; compact: boolean }) {
-  const { data, go, open, today } = useHQ()
+export function TimeGrid({
+  dates,
+  compact,
+  calendar,
+}: {
+  dates: string[]
+  compact: boolean
+  calendar: HQEvent[]
+}) {
+  const { go, open, today } = useHQ()
+  const inspect = useInspectEvent()
   const viewport = useRef<HTMLDivElement>(null)
   const [slot, changeSlot] = useState(INITIAL_HOUR)
   const start = dates[0]
-  const days = eventsForDates(data.events, dates).map(({ date, events }) => ({
+  const days = eventsForDates(calendar, dates).map(({ date, events }) => ({
     date,
     label: dayLabel(date, { weekday: dates.length > 1 ? 'short' : 'long', month: 'short', day: 'numeric' }),
     events,
@@ -131,11 +145,11 @@ export function TimeGrid({ dates, compact }: { dates: string[]; compact: boolean
                     type="button"
                     className="planning-event-strip"
                     key={event.id}
-                    title={event.title}
+                    title={[event.title, calendarLabel(event)].filter(Boolean).join(' · ')}
                     style={itemColor(event.color)}
-                    onClick={() => open({ kind: 'event', id: event.id })}
+                    onClick={() => inspect(event)}
                   >
-                    {event.title}
+                    {[event.title, calendarLabel(event)].filter(Boolean).join(' · ')}
                   </button>
                 ))}
               <button

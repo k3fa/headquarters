@@ -1,3 +1,4 @@
+import { UpdateIntent } from './AppUpdates'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bell,
@@ -288,6 +289,10 @@ export function App() {
 
 function Workspace() {
   const { page, data, today, open, modal, go, editorRevision } = useHQ()
+  const [check, setCheck] = useState(false)
+  useLayoutEffect(() => {
+    if (page !== 'settings') setCheck(false)
+  }, [page])
   const [compact, setCompact] = useState(collapsedRail)
   const [drawer, setDrawer] = useState(false)
   const [download, setDownload] = useState(false)
@@ -316,8 +321,10 @@ function Workspace() {
     function settings() {
       if (!document.querySelector('dialog[open]')) go('settings')
     }
-    function updates() {
-      if (document.querySelector('dialog[open],form[data-draft]')) return
+    function updates(event: Event) {
+      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('form[data-draft]') && !document.querySelector('#app-updates')) return
+      if (event.type === 'hq:check-updates') setCheck(true)
       const heading = document.querySelector<HTMLElement>('#app-updates')
       if (heading) {
         heading.focus({ preventScroll: true })
@@ -327,12 +334,14 @@ function Workspace() {
     if (isMacApp()) {
       addEventListener('hq:settings', settings)
       addEventListener('hq:updates', updates)
+      addEventListener('hq:check-updates', updates)
     }
     addEventListener('keydown', keys)
     return () => {
       removeEventListener('keydown', keys)
       removeEventListener('hq:settings', settings)
       removeEventListener('hq:updates', updates)
+      removeEventListener('hq:check-updates', updates)
       desktop.removeEventListener('change', update)
     }
   }, [open, go])
@@ -391,7 +400,9 @@ function Workspace() {
           <NewMenu />
         </header>
         <main id="main" tabIndex={-1} className={'view view-' + page}>
-          <View />
+          <UpdateIntent.Provider value={check ? setCheck : null}>
+            <View />
+          </UpdateIntent.Provider>
         </main>
       </div>
       <nav className="phone-tabs" aria-label="Primary">

@@ -14,8 +14,8 @@ from .cross import compile_host
 
 CPUS = {'arm64': 0x100000C, 'x86_64': 0x1000007}
 BUNDLE = 'app.headquarters.daybook'
-CALENDAR_USAGE = 'Headquarters reads the calendar you choose to preview upcoming events. It won’t change your calendars.'
-MAIL_USAGE = 'Headquarters asks Mail for messages you select so you can save them as notes. It won’t change or send mail.'
+CALENDAR_USAGE = 'Headquarters reads the calendars you choose for previews or automatic sync on this Mac. It won’t change your calendars.'
+MAIL_USAGE = 'Headquarters reads selected messages or syncs all mailboxes in the Mail account you connect. It won’t change or send mail.'
 
 
 def check_arch(data, arch):
@@ -76,7 +76,7 @@ def validate_zip(archive, arch, version, files):
         config = plistlib.loads(info)
         if config['CFBundleShortVersionString'] != version or config['CFBundleIdentifier'] != BUNDLE:
             raise ValueError('Bundle identity mismatch')
-        if (config.get('CFBundleVersion') != '401' or
+        if (config.get('CFBundleVersion') != '500' or
                 config.get('NSCalendarsUsageDescription') != CALENDAR_USAGE or
                 config.get('NSCalendarsFullAccessUsageDescription') != CALENDAR_USAGE or
                 config.get('NSAppleEventsUsageDescription') != MAIL_USAGE):
@@ -111,7 +111,7 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
                       CFBundleExecutable='Headquarters', CFBundleIconFile='Headquarters.icns',
                       CFBundleIdentifier=BUNDLE, CFBundleInfoDictionaryVersion='6.0',
                       CFBundleName='Headquarters', CFBundlePackageType='APPL',
-                      CFBundleShortVersionString=version, CFBundleVersion='401',
+                      CFBundleShortVersionString=version, CFBundleVersion='500',
                       NSCalendarsUsageDescription=CALENDAR_USAGE,
                       NSCalendarsFullAccessUsageDescription=CALENDAR_USAGE,
                       NSAppleEventsUsageDescription=MAIL_USAGE,

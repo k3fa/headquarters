@@ -9,10 +9,12 @@ import subprocess
 
 FRAMEWORKS = {
     "Foundation": ("C", """NSAppleScript NSArray NSBundle NSCalendar NSData NSDate NSDictionary NSFileHandle NSFileManager
-        NSHTTPURLResponse NSJSONSerialization NSMapTable NSMutableArray NSNumber NSOperationQueue
+        NSHTTPURLResponse NSJSONSerialization NSMapTable NSMutableArray NSMutableDictionary NSNumber NSOperationQueue
         NSPipe NSProcessInfo NSString NSTask NSThread
-        NSTimer NSTimeZone NSURL NSURLRequest NSUUID""", ["_NSHomeDirectory", "_NSTemporaryDirectory",
-            "_NSAppleScriptErrorNumber", "_NSCalendarIdentifierGregorian"]),
+        NSTimer NSTimeZone NSURL NSURLRequest NSUUID NSUserDefaults""", ["_NSHomeDirectory", "_NSTemporaryDirectory",
+            "_NSAppleScriptErrorNumber", "_NSCalendarIdentifierGregorian", "_NSURLIsDirectoryKey",
+            "_NSURLIsRegularFileKey", "_NSURLIsSymbolicLinkKey", "_NSURLIsPackageKey",
+            "_NSURLIsAliasFileKey", "_NSURLContentModificationDateKey", "_NSURLIsVolumeKey"]),
     "AppKit": ("C", """NSAlert NSApplication NSImageView NSMenu NSMenuItem NSOpenPanel
         NSProgressIndicator NSSavePanel NSScreen NSTextField NSView NSWindow NSWorkspace""", []),
     "WebKit": ("A", "WKContentWorld WKWebView WKWebViewConfiguration", []),

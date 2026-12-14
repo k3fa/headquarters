@@ -15,6 +15,7 @@ export type Page =
   | 'notes'
 export type Editor = 'task' | 'event' | 'project' | 'note' | 'import' | 'post' | 'search'
 export type Modal = {
+  suggestionKey?: string
   kind: Editor
   id?: string
   date?: string
@@ -152,6 +153,7 @@ export type AppContext = {
   ensureCurrent: () => boolean
   registerChatDraft: (text: string) => void
   replacementPending: boolean
+  workspaceGeneration: string
   workspaceSaved: boolean
   reloadEditor: () => void
   editorRevision: number

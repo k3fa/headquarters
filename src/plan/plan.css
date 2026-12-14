@@ -473,3 +473,55 @@
     gap: 8px;
   }
 }
+
+/* Local suggestions in the existing brief and work-plan lists */
+.planning-suggestions .planning-details,
+.planning-brief-suggestions .planning-details {
+  margin: 0;
+}
+.planning-suggestions > .planning-details {
+  margin-bottom: 8px;
+}
+.planning-suggestions h3,
+.planning-brief-suggestions h3 {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+.planning-brief-suggestions,
+.planning-suggestion + .planning-suggestion {
+  border-top: 1px solid var(--line);
+}
+.planning-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planning-suggestion .planning-task-info {
+  min-width: 0;
+  min-height: 40px;
+}
+.planning-suggestion .planning-priority-time {
+  flex: 0 0 154px;
+}
+.planning-brief-suggestions .planning-priority-time {
+  flex-basis: 68px;
+}
+.planning-suggestion .planning-work-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 779px) {
+  .planning-suggestions .planning-suggestion {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .planning-suggestions .planning-priority-time {
+    flex-basis: auto;
+  }
+  .planning-suggestions .btn {
+    min-height: 40px;
+  }
+}

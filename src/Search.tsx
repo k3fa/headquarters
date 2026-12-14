@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
+import { useSync } from './sync/context'
+import { caption, kindNames, useMatches } from './sync/BrowserDialog'
 import { Search, CornerDownLeft } from 'lucide-react'
 import { Dialog } from './ui'
 import { useHQ } from './store'
@@ -11,6 +13,8 @@ export function Finder() {
   const [q, setQ] = useState('')
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const { detail, sources } = useSync()
+  const synced = useMatches(q, !!q.trim(), 12)
   const results: Choice[] = []
   const terms = searchKey(q.trim()).split(/\s+/)
   function group<T>(name: string, items: T[], title: (item: T) => string, select: (item: T) => void) {
@@ -78,6 +82,23 @@ export function Finder() {
     (c) => c.title,
     (c) => go('chat', c.id),
   )
+  for (const kind of ['mail', 'calendar', 'drive'] as const) {
+    for (const item of synced?.items.filter((v) => v.kind === kind).slice(0, 5) ?? []) {
+      const source = sources.find((s) => s.id === item.sourceId)
+      if (source)
+        results.push({
+          group: kindNames[kind] + ' · Read only',
+          label: caption(item) + ' · ' + source.label,
+          select: () => {
+            close()
+            detail(item)
+          },
+        })
+    }
+  }
+  useEffect(() => {
+    if (index >= results.length) setIndex(0)
+  }, [index, results.length])
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [index, q])

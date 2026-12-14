@@ -1,5 +1,7 @@
 import { ChevronDown, ChevronRight, ExternalLink, Flag, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useSync } from '../sync/context'
+import { SuggestedPlan } from './Suggestions'
 import { useHQ } from '../store'
 import type { Task } from '../types'
 import { PageTitle } from '../ui'
@@ -141,6 +143,7 @@ function TaskSection({
 export function WorkPlan() {
   const { data, today, target, go, open } = useHQ()
   const filter = taskFilters.find((value) => value === target) || 'all'
+  const suggestions = useSync().sources.length > 0 && (filter === 'all' || filter === 'today')
   const groups = groupedTasks(data.tasks, today)
   const shown = (Object.keys(groups) as TaskGroup[]).filter(
     (group) => (filter === 'all' || filter === group) && groups[group].length,
@@ -169,6 +172,7 @@ export function WorkPlan() {
         ))}
       </div>
       <div className="panel planning-work-list">
+        {suggestions && <SuggestedPlan />}
         {shown.map((group) => (
           <TaskSection
             group={group}
@@ -177,7 +181,7 @@ export function WorkPlan() {
             collapsible={group === 'done' && filter === 'all'}
           />
         ))}
-        {!shown.length && (
+        {!shown.length && !suggestions && (
           <div className="planning-blank">
             {filter === 'all' ? (
               <>

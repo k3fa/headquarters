@@ -26,7 +26,7 @@ const descriptions = {
   ],
   data: [
     'Bring in your information',
-    'Bring in calendar events, email or files, or write a note. You choose what to share in Chat.',
+    'Connect accounts to build your work plan and feed, or bring in a file or note. You can skip this step.',
   ],
   feed: [
     'Curate your feed',

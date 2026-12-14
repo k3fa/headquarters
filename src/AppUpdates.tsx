@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { ExternalLink, FileArchive } from 'lucide-react'
 import { z } from 'zod'
 import { macBridge, nativeRequest } from './desktop'
@@ -12,11 +12,14 @@ const metadata = z.object({
   build: z.string().regex(/^\d{1,10}$/),
   arch: z.enum(['arm64', 'x86_64']),
   releases: z.boolean(),
+  autoUpdate: z.boolean().optional(),
 })
 type Info = z.infer<typeof metadata>
-type Phase = 'idle' | 'link' | 'verify' | 'confirm' | 'install'
+// Menu intent is ephemeral. Loading a saved Settings URL never starts a request.
+export const UpdateIntent = createContext<((pending: boolean) => void) | null>(null)
+type Phase = 'check' | 'cancel' | 'idle' | 'link' | 'verify' | 'confirm' | 'install'
 const verificationFailure =
-  'This update couldn’t be verified. Download the ZIP again from the private release.'
+  'This update couldn’t be verified. Download the ZIP again from the latest release.'
 const linkFailure = 'Couldn’t open GitHub. Try again or choose a ZIP you already downloaded.'
 const saveFirst = 'Finish saving your workspace before updating.'
 
@@ -27,6 +30,9 @@ export function AppUpdates({ editing }: { editing: boolean }) {
   const [phase, change] = useState<Phase>('idle')
   const [error, fail] = useState('')
   const [status, announce] = useState('')
+  const menu = useContext(UpdateIntent)
+  const checking = useRef(false)
+  const autoButton = useRef<HTMLButtonElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const linkButton = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef<HTMLButtonElement | null>(null)
@@ -63,6 +69,7 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     return () => {
       alive = false
       token.current++
+      if (checking.current) void nativeRequest({ action: 'cancelUpdate' }).catch(() => {})
     }
   }, [])
   useLayoutEffect(() => {
@@ -94,13 +101,38 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     })
     return () => cancelAnimationFrame(id)
   })
+  useLayoutEffect(() => {
+    if (!menu || !info) return
+    menu(false)
+    if (!document.querySelector('dialog[open]')) autoButton.current?.click()
+  }, [menu, info])
   if (!info) return null
   const silicon = info.arch === 'arm64'
   const chip = silicon ? 'Apple silicon' : 'Intel'
   const filename = silicon ? 'Headquarters-Mac-Apple-Silicon.zip' : 'Headquarters-Mac-Intel.zip'
   const busy = phase !== 'idle'
 
-  async function update(link: boolean, installed: Info) {
+  async function cancelCheck() {
+    if (!checking.current) return
+    checking.current = false
+    const attempt = ++token.current
+    change('cancel')
+    try {
+      await nativeRequest({ action: 'cancelUpdate' })
+    } catch {
+      /* An already-settled download still cannot authorize an install. */
+    } finally {
+      if (attempt === token.current) {
+        active.current = false
+        restoreFocus.current = autoButton.current
+        change('idle')
+        announce('Update check canceled.')
+      }
+    }
+  }
+  async function update(mode: 'manual' | 'check' | 'link', installed: Info) {
+    const link = mode === 'link'
+    const auto = mode === 'check'
     if (active.current || (!link && blocked.current)) return
     if (!link && !ensureCurrent()) {
       fail(saveFirst)
@@ -110,7 +142,8 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     active.current = true
     fail('')
     announce('')
-    change(link ? 'link' : 'verify')
+    checking.current = auto
+    change(link ? 'link' : auto ? 'check' : 'verify')
     let installing = false
     try {
       if (link) {
@@ -118,9 +151,13 @@ export function AppUpdates({ editing }: { editing: boolean }) {
         if (!z.object({ opened: z.literal(true) }).safeParse(result).success) throw Error('link')
         return
       }
-      const choice = z.object({ version }).parse(await nativeRequest({ action: 'chooseUpdate' }))
+      const choice = z
+        .object({ version })
+        .parse(await nativeRequest({ action: auto ? 'downloadUpdate' : 'chooseUpdate' }))
       if (token.current !== attempt) return
+      checking.current = false
       if (blocked.current || !ensureCurrent()) {
+        if (auto) void nativeRequest({ action: 'cancelUpdate' }).catch(() => {})
         fail(blocked.current || saveFirst)
         return
       }
@@ -141,11 +178,24 @@ export function AppUpdates({ editing }: { editing: boolean }) {
       if (link) fail(linkFailure)
       else if (code === 'cancelled') {
         if (installing) announce('Update canceled. You’re still using version ' + installed.version + '.')
+        else if (auto) announce('Update check canceled.')
+      } else if (code === 'location') fail('Move Headquarters to Applications, reopen it and try again.')
+      else if (auto) {
+        if (code === 'current')
+          announce('You’re up to date. Headquarters ' + installed.version + ' is installed.')
+        else if (code === 'network' || code === 'timeout')
+          fail('Couldn’t reach GitHub. Check your connection and try again.')
+        else if (code === 'rate_limited')
+          fail('GitHub is temporarily limiting update checks. Try again later.')
+        else if (code === 'architecture' || code === 'missing')
+          fail('The latest release doesn’t include an update for this Mac.')
+        else if (code === 'download' || code === 'unavailable' || code === 'busy')
+          fail('The download didn’t finish. Try again or choose an update ZIP.')
+        else fail('Headquarters couldn’t verify the update. Nothing was installed.')
       } else if (code === 'current') fail('This version is already installed.')
       else if (code === 'older')
         fail('This ZIP is older than your installed version. Choose a newer release.')
       else if (code === 'architecture') fail('Choose the ' + chip + ' ZIP for this Mac.')
-      else if (code === 'location') fail('Move Headquarters to Applications, reopen it and try again.')
       else
         fail(
           installed.releases
@@ -155,7 +205,8 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     } finally {
       if (token.current === attempt) {
         active.current = false
-        restoreFocus.current = link ? linkButton.current : button.current
+        checking.current = false
+        restoreFocus.current = link ? linkButton.current : auto ? autoButton.current : button.current
         change('idle')
       }
     }
@@ -169,33 +220,63 @@ export function AppUpdates({ editing }: { editing: boolean }) {
         Version {info.version} (build {info.build}) · {chip}
       </p>
       <p>
-        {info.releases ? (
+        {info.autoUpdate ? (
+          'Headquarters downloads and verifies any available update. You decide when to install.'
+        ) : info.releases ? (
           <>
-            Download <b>{filename}</b> from the latest private release, then choose the ZIP here. Sign in to
-            GitHub in your browser if asked.
+            Download <b>{filename}</b> from the latest release, then choose the ZIP here.
           </>
         ) : (
-          'Choose a signed update ZIP for this Mac. This build has no download link.'
+          'Choose a signed update ZIP for this Mac.'
         )}
       </p>
       <div className="page-tools">
-        {info.releases && (
-          <button ref={linkButton} className="btn" disabled={busy} onClick={() => update(true, info)}>
-            <ExternalLink size={16} aria-hidden />
-            View releases
+        {info.autoUpdate && (
+          <button
+            ref={autoButton}
+            className="btn primary"
+            disabled={busy || !!guard}
+            onClick={() => void update('check', info)}
+          >
+            Check for updates
           </button>
         )}
         <button
-          className="btn primary"
+          className={info.autoUpdate ? 'btn' : 'btn primary'}
           ref={button}
           disabled={busy || !!guard}
-          onClick={() => update(false, info)}
+          onClick={() => update('manual', info)}
         >
           <FileArchive size={16} aria-hidden />
           Choose update ZIP…
         </button>
+        {info.releases && (
+          <button
+            ref={linkButton}
+            className={info.autoUpdate ? 'hq-ai-link' : 'btn'}
+            disabled={busy}
+            onClick={() => update('link', info)}
+          >
+            <ExternalLink size={16} aria-hidden />
+            View releases
+          </button>
+        )}
       </div>
-      <p className="muted">Headquarters verifies the file before you decide whether to install.</p>
+      {!info.autoUpdate && (
+        <p className="muted">Headquarters verifies the file before you decide whether to install.</p>
+      )}
+      {(phase === 'check' || phase === 'cancel') && (
+        <Dialog title="Checking for updates…" blocking onClose={() => {}} onEscape={() => void cancelCheck()}>
+          <p role="status">
+            If a newer version is available, Headquarters will download and verify it for this Mac.
+          </p>
+          <div className="actions">
+            <button className="btn" disabled={phase === 'cancel'} onClick={() => void cancelCheck()}>
+              {phase === 'cancel' ? 'Canceling…' : 'Cancel'}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {guard && <p role="status">{guard}</p>}
       {error && (
         <p className="error" role="alert">

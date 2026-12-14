@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createAccounts } from './accounts.mjs'
 import { Fault } from './openai.mjs'
 import { createOllama } from './ollama.mjs'
+import { createSources, sourceFields } from './sources.mjs'
 
 const THIS = fileURLToPath(import.meta.url)
 const HOST = '127.0.0.1'
@@ -124,6 +125,7 @@ function validateMessages(messages) {
 }
 
 const fields = {
+  ...sourceFields,
   'desktop/start': ['provider', 'state', 'challenge'],
   'desktop/poll': ['id'],
   'desktop/cancel': ['id'],
@@ -138,7 +140,7 @@ const fields = {
   models: ['accountId'],
   ask: ['accountId', 'model', 'messages'],
 }
-async function api(req, res, route, origin, accounts, ollama, desktop) {
+async function api(req, res, route, origin, accounts, ollama, desktop, sources) {
   validateOrigin(req, origin)
   if (!Object.hasOwn(fields, route)) throw missing()
   const body = await parseBody(req)
@@ -146,6 +148,14 @@ async function api(req, res, route, origin, accounts, ollama, desktop) {
   if (route.startsWith('desktop/')) {
     if (!desktop) throw missing()
     return desktop.api(route, body)
+  }
+  const controller = new AbortController()
+  res.once('close', () => {
+    if (!res.writableFinished) controller.abort()
+  })
+  if (route.startsWith('sources/')) {
+    if (!sources) throw new Fault('storage', 503)
+    return sources.api(route, body, origin, controller.signal)
   }
   if (!accounts && route !== 'status' && !route.startsWith('ollama/')) throw new Fault('unsupported', 503)
   const { accountId } = body
@@ -155,14 +165,11 @@ async function api(req, res, route, origin, accounts, ollama, desktop) {
     (typeof accountId !== 'string' || !/^[0-9a-f-]{36}$/.test(accountId))
   )
     throw invalid()
-  const controller = new AbortController()
-  res.once('close', () => {
-    if (!res.writableFinished) controller.abort()
-  })
   switch (route) {
     case 'status':
       return {
         ...(accounts?.status() ?? { status: 'unsupported', accounts: [] }),
+        ...(sources?.providers.length ? { sourceProviders: sources.providers } : {}),
         ollama: true,
         ollamaActive: ollama.active(body.ollamaTicket),
       }
@@ -217,10 +224,12 @@ export async function createCompanion({
   provider,
   desktop,
   ollama = createOllama(),
+  sourceOptions,
 } = {}) {
   const root = await realpath(dist)
   if (!(await stat(join(root, 'index.html'))).isFile()) throw missing()
   const accounts = await createAccounts(directory, provider).catch(() => null)
+  const sources = await createSources(directory, { openBrowser, ...sourceOptions }).catch(() => null)
   const server = createServer({ headersTimeout: 8_000, requestTimeout: 15_000 }, async (req, res) => {
     headers(res)
     try {
@@ -237,10 +246,33 @@ export async function createCompanion({
         throw denied()
       const url = new URL(req.url, origin)
       if (url.origin !== origin || url.pathname !== req.url.split('?')[0]) throw denied()
+      // The external browser can deliver only a PKCE callback and see a
+      // static receipt. Every source API remains behind the app session.
+      if (req.method === 'GET' && sources) {
+        const callback = /^\/sources\/(google|microsoft)\/callback$/.exec(url.pathname)
+        if (callback) {
+          sources.callback(callback[1], url.searchParams)
+          return redirect(res, '/sources/return')
+        }
+        if (url.pathname === '/sources/return' && !url.search) {
+          res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end('Return to the Headquarters app to finish signing in. You can close this tab.')
+          return
+        }
+      }
       if (desktop?.handle(req, res, url, accounts)) return
       if (url.pathname.startsWith(PREFIX)) {
         if (url.search) throw invalid()
-        const data = await api(req, res, url.pathname.slice(PREFIX.length), origin, accounts, ollama, desktop)
+        const data = await api(
+          req,
+          res,
+          url.pathname.slice(PREFIX.length),
+          origin,
+          accounts,
+          ollama,
+          desktop,
+          sources,
+        )
         respond(res, 200, data)
         return
       }
@@ -277,6 +309,7 @@ export async function createCompanion({
   })
   server.maxConnections = 64
   server.on('close', () => {
+    sources?.close()
     accounts?.close()
     ollama.close()
   })
@@ -291,9 +324,14 @@ function openBrowser(url) {
       : process.platform === 'win32'
         ? ['rundll32.exe', ['url.dll,FileProtocolHandler', url]]
         : ['xdg-open', [url]]
-  const child = spawn(command, args, { detached: true, stdio: 'ignore', shell: false })
-  child.on('error', () => console.warn('Open the address above in your browser.'))
-  child.unref()
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore', shell: false })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
 }
 
 async function main() {
@@ -309,7 +347,8 @@ async function main() {
   server.listen(PORT, HOST, () => {
     const origin = 'http://' + HOST + ':' + PORT + '/'
     console.log('Headquarters is running at ' + origin + '\nPress Control-C to stop.')
-    if (process.argv.includes('--open')) openBrowser(origin)
+    if (process.argv.includes('--open'))
+      openBrowser(origin).catch(() => console.warn('Open the address above in your browser.'))
   })
 }
 

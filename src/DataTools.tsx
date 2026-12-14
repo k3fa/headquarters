@@ -415,7 +415,7 @@ function FileImportDialog({ mode }: { mode?: string }) {
             </h3>
             <p>{inventory(selected.data)}</p>
             <p>
-              This replaces all current workspace data, including chats and history, and unlinks local files.
+              This replaces all current workspace data, including chats and history, and disconnects synced accounts and local files.
               Provider accounts stay connected.
             </p>
             <ExportButton>Export current workspace</ExportButton>
@@ -824,7 +824,7 @@ export function Settings() {
           }}
         >
           <p>
-            All current data, including your edits, will be removed. Linked files will be disconnected. The
+            All current data, including your edits, will be removed. Linked files and synced accounts will be disconnected. The
             originals stay on your device. Export a backup first if you want to keep it.
           </p>
           {review.notice}

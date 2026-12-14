@@ -8,6 +8,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <CommonCrypto/CommonDigest.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #else
 @protocol NSApplicationDelegate @end
 @protocol WKNavigationDelegate @end
@@ -42,9 +43,13 @@ static inline NSSize NSMakeSize(CGFloat w, CGFloat h) {
 }
 extern long read(int, void *, unsigned long);
 extern int getpid(void);
+extern int mkdir(const char *, unsigned short);
 @class NSString, NSDictionary, NSURL, NSData, NSError, NSNotification, NSPredicate;
 @class WKWebView, WKUserContentController, WKSecurityOrigin;
 extern NSString *const NSCalendarIdentifierGregorian;
+extern NSString *const NSURLIsDirectoryKey, *const NSURLIsRegularFileKey, *const NSURLIsSymbolicLinkKey;
+extern NSString *const NSURLIsPackageKey, *const NSURLIsAliasFileKey, *const NSURLContentModificationDateKey;
+extern NSString *const NSURLIsVolumeKey;
 @class NSWindow, NSMenu, NSMenuItem, NSImage, WKNavigation, WKWindowFeatures;
 extern NSString *NSHomeDirectory(void);
 extern NSString *NSTemporaryDirectory(void);
@@ -67,6 +72,10 @@ enum {
     NSEventModifierFlagOption=1<<19, NSAlertFirstButtonReturn=1000,
     NSModalResponseOK=1, NSURLErrorCancelled=-999,
     NSUserDomainMask=1, NSDownloadsDirectory=15, NSNumericSearch=64,
+    NSURLBookmarkCreationWithoutImplicitSecurityScope=1<<29,
+    NSURLBookmarkResolutionWithoutUI=1<<8, NSURLBookmarkResolutionWithoutMounting=1<<9,
+    NSURLBookmarkResolutionWithoutImplicitStartAccessing=1<<15,
+    NSDirectoryEnumerationSkipsPackageDescendants=1<<1, NSDirectoryEnumerationSkipsHiddenFiles=1<<2,
     WKNavigationActionPolicyCancel=0, WKNavigationActionPolicyAllow=1,
     WKNavigationActionPolicyDownload=2, WKNavigationTypeLinkActivated=0,
     WKNavigationResponsePolicyCancel=0, WKNavigationResponsePolicyAllow=1,
@@ -88,6 +97,8 @@ __attribute__((objc_root_class))
 + (instancetype)stringWithFormat:(NSString *)format, ...;
 - (NSString *)stringByAppendingString:(NSString *)string;
 - (NSString *)substringToIndex:(NSUInteger)index;
+- (NSString *)substringFromIndex:(NSUInteger)index;
+@property(readonly) NSString *stringByDeletingLastPathComponent;
 - (NSData *)dataUsingEncoding:(NSUInteger)encoding;
 - (NSComparisonResult)compare:(NSString *)other;
 - (NSComparisonResult)compare:(NSString *)other options:(NSUInteger)options;
@@ -122,7 +133,13 @@ __attribute__((objc_root_class))
 @interface NSDictionary : NSObject
 @property(readonly) NSUInteger count;
 - (id)objectForKeyedSubscript:(id)key;
+- (BOOL)isEqualToDictionary:(NSDictionary *)other;
 + (instancetype)dictionaryWithObjects:(const id [])objects forKeys:(const id [])keys count:(NSUInteger)count;
+@end
+@interface NSMutableDictionary : NSDictionary
++ (instancetype)dictionary;
+- (void)setObject:(id)value forKeyedSubscript:(id)key;
+- (void)removeObjectForKey:(id)key;
 @end
 @interface NSMapTable<KeyType, ObjectType> : NSObject
 + (instancetype)strongToStrongObjectsMapTable;
@@ -140,7 +157,13 @@ __attribute__((objc_root_class))
 @end
 @interface NSURL : NSObject
 @property(readonly,getter=isFileURL) BOOL fileURL;
-@property(readonly) NSString *pathExtension;
+@property(readonly) const char *fileSystemRepresentation;
+@property(readonly) NSString *pathExtension, *lastPathComponent;
++ (instancetype)URLByResolvingBookmarkData:(NSData *)data options:(NSUInteger)options relativeToURL:(NSURL *)base
+                       bookmarkDataIsStale:(BOOL *)stale error:(NSError **)error;
+- (NSData *)bookmarkDataWithOptions:(NSUInteger)options includingResourceValuesForKeys:(NSArray *)keys
+                        relativeToURL:(NSURL *)base error:(NSError **)error;
+- (NSDictionary *)resourceValuesForKeys:(NSArray *)keys error:(NSError **)error;
 + (instancetype)URLWithString:(NSString *)string;
 + (instancetype)fileURLWithPath:(NSString *)path isDirectory:(BOOL)isDirectory;
 - (instancetype)URLByAppendingPathComponent:(NSString *)component;
@@ -166,12 +189,25 @@ __attribute__((objc_root_class))
 @end
 @interface NSJSONSerialization : NSObject
 + (id)JSONObjectWithData:(NSData *)data options:(NSUInteger)options error:(NSError **)error;
++ (NSData *)dataWithJSONObject:(id)value options:(NSUInteger)options error:(NSError **)error;
+@end
+@interface NSUserDefaults : NSObject
++ (instancetype)standardUserDefaults;
+- (NSData *)dataForKey:(NSString *)key;
+- (void)setObject:(id)value forKey:(NSString *)key;
+- (void)removeObjectForKey:(NSString *)key;
 @end
 @interface NSProcessInfo : NSObject
 + (instancetype)processInfo;
 @property(readonly) NSArray<NSString *> *arguments;
 @end
+@interface NSDirectoryEnumerator : NSObject
+- (id)nextObject;
+- (void)skipDescendants;
+@end
 @interface NSFileManager : NSObject
+- (NSDirectoryEnumerator *)enumeratorAtURL:(NSURL *)url includingPropertiesForKeys:(NSArray *)keys
+                                   options:(NSUInteger)options errorHandler:(BOOL (^)(NSURL *, NSError *))handler;
 - (NSArray<NSURL *> *)URLsForDirectory:(NSUInteger)directory inDomains:(NSUInteger)domains;
 + (instancetype)defaultManager;
 - (BOOL)removeItemAtURL:(NSURL *)url error:(NSError **)error;
@@ -185,6 +221,8 @@ __attribute__((objc_root_class))
 + (instancetype)fileHandleWithNullDevice;
 @property(readonly) int fileDescriptor;
 - (BOOL)closeAndReturnError:(NSError **)error;
+- (NSData *)readToEndReturningError:(NSError **)error;
+- (BOOL)writeData:(NSData *)data error:(NSError **)error;
 @end
 @interface NSPipe : NSObject
 + (instancetype)pipe;
@@ -197,6 +235,8 @@ __attribute__((objc_root_class))
 @property(strong) id standardOutput, standardInput, standardError;
 @property(copy) void (^terminationHandler)(NSTask *);
 @property(readonly, getter=isRunning) BOOL running;
+@property(readonly) int terminationStatus;
+- (void)waitUntilExit;
 - (BOOL)launchAndReturnError:(NSError **)error;
 - (void)terminate;
 @end
@@ -286,6 +326,7 @@ __attribute__((objc_root_class))
 @end
 @interface NSSavePanel : NSWindow
 @property(copy) NSString *prompt;
+@property BOOL canCreateDirectories;
 @property(copy) NSArray<UTType *> *allowedContentTypes;
 @property(copy) NSURL *directoryURL;
 + (instancetype)savePanel;
@@ -369,7 +410,7 @@ __attribute__((objc_root_class))
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDate:(NSDate *)start toDate:(NSDate *)end options:(NSUInteger)options;
 @end
 @interface EKSource : NSObject
-@property(readonly) NSString *title;
+@property(readonly) NSString *title, *sourceIdentifier;
 @end
 @interface EKCalendar : NSObject
 @property(readonly) NSString *calendarIdentifier, *title;

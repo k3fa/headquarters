@@ -1,6 +1,6 @@
 // Runs only in a separate bundled Node process. The renderer never supplies
 // paths or keys. The chosen file is authenticated before any extraction.
-import { createHash, createPublicKey, verify } from 'node:crypto'
+import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import {
   accessSync,
@@ -20,8 +20,8 @@ import {
   writeFileSync,
   writeSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname, isAbsolute, join } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -105,6 +105,118 @@ export function verifyArchive(bytes, pem, current, arch) {
   requireValid(delta !== undefined, 'current')
   requireValid(delta > 0, 'older')
   return { version, token }
+}
+
+// The manifest is only a hint. It cannot supply an executable URL or an
+// authentication key. Accept bytes only from the repository pinned by the app.
+async function receive(host, url, limit, timeout) {
+  try {
+    const response = await host.fetch(url, {
+      redirect: 'error',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      headers: { 'Accept-Encoding': 'identity' },
+      signal: AbortSignal.timeout(timeout),
+    })
+    try {
+      requireValid(response.status === 200 && !response.redirected && response.body, 'network')
+      requireValid(!response.url || response.url === url, 'network')
+      const header = response.headers.get('content-length')
+      const size = header === null ? 0 : Number(header)
+      requireValid(header === null || (Number.isSafeInteger(size) && size > 0 && size <= limit))
+      // Bound actual streamed bytes even if Content-Length is absent or wrong.
+      // A contiguous buffer also bounds overhead for very small chunks.
+      let buffer = Buffer.allocUnsafe(size || Math.min(limit, 65536))
+      let used = 0
+      for await (const chunk of response.body) {
+        const end = used + chunk.byteLength
+        requireValid(end <= limit)
+        if (end > buffer.length) {
+          const next = Buffer.allocUnsafe(Math.min(limit, Math.max(end, buffer.length * 2)))
+          buffer.copy(next, 0, 0, used)
+          buffer = next
+        }
+        buffer.set(chunk, used)
+        used = end
+      }
+      requireValid(used && (!size || response.headers.has('content-encoding') || used === size))
+      return buffer.subarray(0, used)
+    } finally {
+      if (response.body && !response.body.locked) await response.body.cancel().catch(() => {})
+    }
+  } catch (error) {
+    if (error instanceof Failure) throw error
+    throw new Failure('network')
+  }
+}
+
+function privateDownload(host, zip) {
+  const dir = dirname(zip)
+  requireValid(isAbsolute(zip) && zip === join(dir, 'Update.zip'), 'location')
+  requireValid(
+    /^HeadquartersUpdate-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(basename(dir)),
+    'location',
+  )
+  const folder = lstatSync(dir)
+  requireValid(
+    folder.isDirectory() && folder.uid === process.getuid() && (folder.mode & 0o077) === 0,
+    'location',
+  )
+  requireValid(dirname(realpathSync(dir)) === realpathSync(host.temp), 'location')
+  requireValid(!lstatSync(zip, { throwIfNoEntry: false }), 'location')
+  return folder
+}
+
+async function download(host, zip, app, current, arch, releases, key) {
+  const repo = /^https:\/\/github\.com\/([a-z0-9-]{1,39})\/([a-z0-9_.-]{1,100})\/releases$/i.exec(releases)
+  requireValid(repo && !['.', '..'].includes(repo[2]), 'unavailable')
+  const pinned = host.run('/usr/bin/plutil', [
+    '-extract',
+    'HQReleasesURL',
+    'raw',
+    '-o',
+    '-',
+    join(app, 'Contents/Info.plist'),
+  ])
+  requireValid(pinned.trim() === releases, 'unavailable')
+  const base = 'https://raw.githubusercontent.com/' + repo[1] + '/' + repo[2] + '/downloads/'
+  const directory = privateDownload(host, zip)
+  const info = await receive(host, base + 'latest.json', 4096, 15000)
+  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(info))
+  requireValid(manifest && Object.keys(manifest).length === 3 && typeof manifest.version === 'string')
+  for (const cpu of ['arm64', 'x86_64']) {
+    requireValid(typeof manifest[cpu] === 'string' && /^[a-f0-9]{64}$/.test(manifest[cpu]))
+  }
+  const candidate = versionParts(manifest.version)
+  const installed = versionParts(current)
+  const delta = candidate.map((n, i) => n - installed[i]).find((v) => v !== 0)
+  requireValid(delta > 0, 'current')
+  const name = arch === 'arm64' ? 'Headquarters-Mac-Apple-Silicon.zip' : 'Headquarters-Mac-Intel.zip'
+  const bytes = await receive(host, base + 'v' + manifest.version + '/' + name, maxBytes, 120000)
+  requireValid(createHash('sha256').update(bytes).digest('hex') === manifest[arch])
+  const result = verifyArchive(bytes, key, current, arch)
+  requireValid(result.version === manifest.version)
+  // No bytes reach disk until the signature, architecture and version match.
+  // The native owner deletes its private folder on cancel, failure or staging.
+  requireValid(sameEntry(dirname(zip), directory), 'location')
+  const fd = openSync(zip, 'wx', 0o600)
+  const file = fstatSync(fd)
+  try {
+    writeFileSync(fd, bytes)
+    const quarantine =
+      '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Headquarters;' + randomUUID().toUpperCase()
+    host.run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', quarantine, zip])
+    const value = host.run('/usr/bin/xattr', ['-p', 'com.apple.quarantine', zip])
+    requireValid(value.trim() === quarantine, 'unavailable')
+    return result
+  } catch {
+    const now = lstatSync(zip, { throwIfNoEntry: false })
+    if (now?.dev === file.dev && now.ino === file.ino) unlinkSync(zip)
+    throw new Failure('unavailable')
+  } finally {
+    closeSync(fd)
+  }
 }
 
 function readCandidate(zip) {
@@ -245,7 +357,11 @@ export async function runUpdate(args, host) {
     ready = false,
     reason = 'location'
   try {
-    requireValid((mode === 'check' && args.length === 5) || (mode === 'install' && args.length === 8))
+    requireValid(
+      (mode === 'check' && args.length === 5) ||
+        (mode === 'install' && args.length === 8) ||
+        (mode === 'download' && args.length === 6),
+    )
     const parent = Number(pid)
     const alive = () =>
       Number.isSafeInteger(parent) && parent > 1 && parent === host.parent() && host.exists(parent)
@@ -254,6 +370,7 @@ export async function runUpdate(args, host) {
     reason = 'unavailable'
     const key = readFileSync(join(dirname(host.script), 'public.pem'))
     reason = 'invalid'
+    if (mode === 'download') return host.reply(await download(host, zip, app, current, arch, args[5], key))
     const { bytes, stat } = readCandidate(zip)
     const result = verifyArchive(bytes, key, current, arch)
     if (mode === 'check') return host.reply(result)
@@ -288,6 +405,8 @@ if (process.argv[1] === script) {
   const originalParent = process.ppid
   runUpdate(process.argv.slice(2), {
     home,
+    temp: tmpdir(),
+    fetch,
     script,
     executable: process.execPath,
     platform: process.platform,

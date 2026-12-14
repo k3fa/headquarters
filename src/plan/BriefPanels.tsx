@@ -1,7 +1,9 @@
 import { ArrowRight, CalendarDays, Flag, ListChecks, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useHQ } from '../store'
-import type { Task } from '../types'
+import { BriefSuggestions } from './Suggestions'
+import type { Suggestion } from '../sync/plan'
+import type { HQEvent, Task } from '../types'
 import { addDays, displayTime } from '../utils'
 import { eventsOn, isOverdue, priorities } from './logic'
 import { AgendaRow, dayLabel, ProjectLabel, Stepper, TaskCheck, taskDate } from './shared'
@@ -30,7 +32,7 @@ function TaskProgress({ tasks }: { tasks: Task[] }) {
   )
 }
 
-export function PrioritiesPanel() {
+export function PrioritiesPanel({ suggestions }: { suggestions: Suggestion[] }) {
   const { data, today } = useHQ()
   // Preserve the visible order when a checkbox is clicked. Re-select if the day,
   // task membership, or scheduling changes, including from other workspace views.
@@ -38,10 +40,10 @@ export function PrioritiesPanel() {
     () => JSON.stringify([today, data.tasks.map((t) => [t.id, t.date, t.priority, t.status === 'Waiting'])]),
     [today, data.tasks],
   )
-  return <Priorities key={key} />
+  return <Priorities key={key} suggestions={suggestions} />
 }
 
-function Priorities() {
+function Priorities({ suggestions }: { suggestions: Suggestion[] }) {
   const { data, today, go, open } = useHQ()
   const [visible] = useState(() => priorities(data.tasks, today).map((t) => t.id))
   const tasks = visible.map((id) => data.tasks.find((t) => t.id === id)).filter((t) => t !== undefined)
@@ -87,7 +89,8 @@ function Priorities() {
             </div>
           )
         })}
-        {!tasks.length && (
+        {suggestions.length > 0 && <BriefSuggestions rows={suggestions} />}
+        {!tasks.length && !suggestions.length && (
           <div className="planning-blank">
             <span>No tasks for today</span>
             <button type="button" className="btn" onClick={addTask}>
@@ -104,11 +107,11 @@ function Priorities() {
   )
 }
 
-export function SchedulePanel() {
-  const { data, today, go, open } = useHQ()
+export function SchedulePanel({ calendar }: { calendar: HQEvent[] }) {
+  const { today, go, open } = useHQ()
   const [selected, setSelected] = useState('')
   const date = selected || today
-  const events = useMemo(() => eventsOn(data.events, date).slice(0, 4), [data.events, date])
+  const events = useMemo(() => eventsOn(calendar, date).slice(0, 4), [calendar, date])
   return (
     <section className="panel planning-panel" aria-labelledby="planning-schedule-heading">
       <header className="planning-panel-heading">

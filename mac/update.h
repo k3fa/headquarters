@@ -1,6 +1,6 @@
-// Native-only update channel. The page can request the chooser, confirm a
-// verified version, and open the release page. Paths and hashes never cross
-// the WebKit boundary and neither the page nor a ZIP supplies executable code.
+// Native-only update channel. The page can request the bundled release
+// source or a file chooser, then confirm a verified version. No URLs, paths,
+// or verification tokens are accepted from or returned to the page.
 #pragma once
 #import "platform.h"
 #import "calendar.h"
@@ -67,9 +67,10 @@ static BOOL hqValidToken(NSString *value) {
 }
 
 static NSDictionary *hqUpdateInfo(void) {
+    NSNumber *hasReleases = [NSNumber numberWithBool:hqReleasesURL() != nil];
     return @{@"version": hqInfo(@"CFBundleShortVersionString") ?: @"",
              @"build": hqInfo(@"CFBundleVersion") ?: @"", @"arch": HQ_ARCH,
-             @"releases": [NSNumber numberWithBool:hqReleasesURL() != nil]};
+             @"releases": hasReleases, @"autoUpdate": hasReleases};
 }
 
 // Read exactly one bounded JSON line, off the main thread. The installer
@@ -95,7 +96,11 @@ typedef BOOL (^HQCurrentDocument)(void);
 @property(copy) NSString *version;
 @property(strong) NSTask *helper;
 @property(strong) NSTimer *deadline;
+@property(strong) NSURL *downloadDirectory;
+@property BOOL confirming;
 - (void)cancel;
+- (BOOL)cancelDownload;
+- (void)download:(HQCurrentDocument)current reply:(HQImportReply)reply;
 - (void)choose:(NSWindow *)window current:(HQCurrentDocument)current reply:(HQImportReply)reply;
 - (void)install:(NSString *)version window:(NSWindow *)window current:(HQCurrentDocument)current reply:(HQImportReply)reply;
 @end
@@ -106,12 +111,25 @@ typedef BOOL (^HQCurrentDocument)(void);
     self.deadline = nil;
     if (self.helper.running) [self.helper terminate];
     self.helper = nil;
+    // This directory is set only after our own exclusive mkdir succeeds.
+    // Never remove a ZIP or parent directory selected through NSOpenPanel.
+    if (self.downloadDirectory) {
+        [NSFileManager.defaultManager removeItemAtURL:self.downloadDirectory error:NULL];
+        self.downloadDirectory = nil;
+    }
+    self.confirming = NO;
     self.path = nil;
     self.version = nil;
     self.token = nil;
 }
 
-- (void)run:(BOOL)install current:(HQCurrentDocument)current reply:(HQImportReply)reply {
+- (BOOL)cancelDownload {
+    if (!self.downloadDirectory || self.confirming) return NO;
+    [self cancel];
+    return YES;
+}
+
+- (void)run:(BOOL)install releases:(NSURL *)releases current:(HQCurrentDocument)current reply:(HQImportReply)reply {
     NSBundle *bundle = NSBundle.mainBundle;
     NSURL *resources = bundle.resourceURL;
     NSString *script = [resources URLByAppendingPathComponent:@"updater/update.mjs"].path;
@@ -124,10 +142,14 @@ typedef BOOL (^HQCurrentDocument)(void);
     }
     NSTask *task = [NSTask new];
     task.executableURL = [resources URLByAppendingPathComponent:@"runtime/node"];
-    task.arguments = install
-        ? @[script, @"install", self.path, app, version, HQ_ARCH, self.token, self.version,
-            [NSString stringWithFormat:@"%d", getpid()]]
-        : @[script, @"check", self.path, app, version, HQ_ARCH];
+    if (install) {
+        task.arguments = @[script, @"install", self.path, app, version, HQ_ARCH, self.token, self.version,
+                           [NSString stringWithFormat:@"%d", getpid()]];
+    } else if (releases) {
+        task.arguments = @[script, @"download", self.path, app, version, HQ_ARCH, releases.absoluteString];
+    } else {
+        task.arguments = @[script, @"check", self.path, app, version, HQ_ARCH];
+    }
     task.environment = @{@"HOME": NSHomeDirectory(), @"TMPDIR": NSTemporaryDirectory(),
                          @"PATH": @"/usr/bin:/bin:/usr/sbin:/sbin"};
     NSPipe *output = [NSPipe pipe];
@@ -140,10 +162,10 @@ typedef BOOL (^HQCurrentDocument)(void);
         return;
     }
     self.helper = task;
-    self.deadline = [NSTimer scheduledTimerWithTimeInterval:90 repeats:NO block:^(NSTimer *timer) {
+    self.deadline = [NSTimer scheduledTimerWithTimeInterval:(releases ? 180 : 90) repeats:NO block:^(NSTimer *timer) {
         if (self.helper != task || self.deadline != timer) return;
         [self cancel];
-        reply(nil, @"unavailable");
+        reply(nil, releases ? @"network" : @"unavailable");
     }];
     NSFileHandle *reader = output.fileHandleForReading;
     [NSThread detachNewThreadWithBlock:^{
@@ -157,7 +179,7 @@ typedef BOOL (^HQCurrentDocument)(void);
                 if (!current() || !result || error) {
                     [self cancel];
                     NSArray *known = @[@"current", @"older", @"invalid", @"architecture", @"location",
-                                       @"unavailable", @"busy"];
+                                       @"unavailable", @"busy", @"network"];
                     reply(nil, [error isKindOfClass:NSString.class] && [known containsObject:error]
                                ? error : @"unavailable");
                     return;
@@ -195,6 +217,21 @@ typedef BOOL (^HQCurrentDocument)(void);
     }];
 }
 
+- (void)download:(HQCurrentDocument)current reply:(HQImportReply)reply {
+    [self cancel];
+    NSURL *releases = hqReleasesURL();
+    NSString *base = NSTemporaryDirectory();
+    if (!releases || ![base hasPrefix:@"/"] || !current()) { reply(nil, @"unavailable"); return; }
+    NSURL *temp = [NSURL fileURLWithPath:base isDirectory:YES];
+    NSString *name = [@"HeadquartersUpdate-" stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSURL *directory = [temp URLByAppendingPathComponent:name];
+    const char *path = directory.fileSystemRepresentation;
+    if (!path || mkdir(path, 0700) != 0) { reply(nil, @"unavailable"); return; }
+    self.downloadDirectory = directory;
+    self.path = [directory URLByAppendingPathComponent:@"Update.zip"].path;
+    [self run:NO releases:releases current:current reply:reply];
+}
+
 - (void)choose:(NSWindow *)window current:(HQCurrentDocument)current reply:(HQImportReply)reply {
     [self cancel];
     NSOpenPanel *panel = NSOpenPanel.openPanel;
@@ -217,7 +254,7 @@ typedef BOOL (^HQCurrentDocument)(void);
             return;
         }
         self.path = zip.path;
-        [self run:NO current:current reply:reply];
+        [self run:NO releases:nil current:current reply:reply];
     }];
 }
 
@@ -227,6 +264,7 @@ typedef BOOL (^HQCurrentDocument)(void);
         reply(nil, @"invalid");
         return;
     }
+    self.confirming = YES;
     NSAlert *confirm = [NSAlert new];
     confirm.messageText = [NSString stringWithFormat:@"Install Headquarters %@?", self.version];
     confirm.informativeText = [NSString stringWithFormat:
@@ -240,7 +278,7 @@ typedef BOOL (^HQCurrentDocument)(void);
             reply(nil, @"cancelled");
             return;
         }
-        [self run:YES current:current reply:reply];
+        [self run:YES releases:nil current:current reply:reply];
     }];
 }
 @end

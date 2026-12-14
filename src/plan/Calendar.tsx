@@ -8,6 +8,7 @@ import { addDays, asDate } from '../utils'
 import { monday, monthGrid, shiftMonth } from './calendarMath'
 import { calendarRoute, calendarRouteFor, eventsForDates, eventsOn, views, type CalendarView } from './logic'
 import { AgendaRow, dayLabel, itemColor, Stepper } from './shared'
+import { calendarLabel, useCalendarEvents, useInspectEvent } from './connected'
 import { TimeGrid } from './TimeGrid'
 import { ExportDialog } from './ExportDialog'
 
@@ -82,10 +83,11 @@ function AgendaDay({ date, events }: { date: string; events: HQEvent[] }) {
   )
 }
 
-function Month({ selected, compact }: { selected: string; compact: boolean }) {
-  const { data, today, go, open } = useHQ()
+function Month({ selected, compact, calendar }: { selected: string; compact: boolean; calendar: HQEvent[] }) {
+  const { today, go } = useHQ()
+  const inspect = useInspectEvent()
   const month = selected.slice(0, 7)
-  const days = useMemo(() => eventsForDates(data.events, monthGrid(month + '-01')), [data.events, month])
+  const days = useMemo(() => eventsForDates(calendar, monthGrid(month + '-01')), [calendar, month])
   const select = (date: string, view: CalendarView) => go('calendar', calendarRouteFor(view, date))
   return (
     <div className="panel planning-month">
@@ -126,11 +128,11 @@ function Month({ selected, compact }: { selected: string; compact: boolean }) {
                     type="button"
                     key={event.id}
                     className="planning-event-strip"
-                    title={event.title}
+                    title={[event.title, calendarLabel(event)].filter(Boolean).join(' · ')}
                     style={itemColor(event.color)}
-                    onClick={() => open({ kind: 'event', id: event.id })}
+                    onClick={() => inspect(event)}
                   >
-                    {event.title}
+                    {[event.title, calendarLabel(event)].filter(Boolean).join(' · ')}
                   </button>
                 ))}
               {!compact && events.length > 3 && (
@@ -155,7 +157,8 @@ function Month({ selected, compact }: { selected: string; compact: boolean }) {
 }
 
 export function Calendar() {
-  const { data, today, go, target, open } = useHQ()
+  const { today, go, target, open } = useHQ()
+  const calendar = useCalendarEvents()
   const { view, date } = calendarRoute(target, today)
   const [exporting, setExporting] = useState(false)
   useEffect(() => setExporting(false), [target])
@@ -213,12 +216,12 @@ export function Calendar() {
       </div>
       {view === 'schedule' && (
         <div className="panel planning-agenda">
-          {eventsForDates(data.events, weekDates(date)).map((day) => (
+          {eventsForDates(calendar, weekDates(date)).map((day) => (
             <AgendaDay key={day.date} date={day.date} events={day.events} />
           ))}
         </div>
       )}
-      {view === 'month' && <Month selected={date} compact={compact} />}
+      {view === 'month' && <Month calendar={calendar} selected={date} compact={compact} />}
       {(view === 'day' || view === 'week') && (
         <>
           {compact && (
@@ -239,10 +242,10 @@ export function Calendar() {
           )}
           {compact && view === 'week' ? (
             <div className="panel planning-agenda">
-              <AgendaDay date={date} events={eventsOn(data.events, date)} />
+              <AgendaDay date={date} events={eventsOn(calendar, date)} />
             </div>
           ) : (
-            <TimeGrid dates={view === 'day' ? [date] : week} compact={compact} />
+            <TimeGrid calendar={calendar} dates={view === 'day' ? [date] : week} compact={compact} />
           )}
         </>
       )}

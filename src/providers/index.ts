@@ -89,7 +89,7 @@ function isLoopback() {
 
 // Safari before 17.4 has no AbortSignal.any. Remove listeners as soon as
 // each request ends, especially during the external browser poll loop.
-function combinedSignals(signals: AbortSignal[]) {
+export function combinedSignals(signals: AbortSignal[]) {
   if (typeof AbortSignal.any === 'function') return { signal: AbortSignal.any(signals), release: () => {} }
   const controller = new AbortController()
   function abort() {
@@ -176,6 +176,8 @@ export async function getProviderStatus(): Promise<ProviderStatus> {
     try {
       const session = ollamaSession
       const result = await companion('status', { ollamaTicket: session?.ticket })
+      if (typeof window !== 'undefined' && Array.isArray(result.sourceProviders))
+        window.dispatchEvent(new CustomEvent('hq:source-providers', {detail:result.sourceProviders}))
       // This flag describes companion support only. No daemon probe until Connect.
       if (ollamaSession === session && !result.ollamaActive) ollamaSession = undefined
       if (result.ollama === true) ollama = ollamaSession ? 'ready' : 'signed-out'

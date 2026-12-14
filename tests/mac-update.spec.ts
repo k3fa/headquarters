@@ -173,7 +173,7 @@ test.describe('Mac app updates', () => {
       ['older', 'This ZIP is older than your installed version. Choose a newer release.'],
       ['location', 'Move Headquarters to Applications, reopen it and try again.'],
       ['architecture', 'Choose the Apple silicon ZIP for this Mac.'],
-      ['invalid', 'This update couldn’t be verified. Download the ZIP again from the private release.'],
+      ['invalid', 'This update couldn’t be verified. Download the ZIP again from the latest release.'],
     ]) {
       bridge.choose = () => {
         throw new Error(code)

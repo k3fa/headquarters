@@ -43,6 +43,20 @@ static BOOL hqCanReadCalendars(void) {
 #endif
 }
 
+// Only explicit account or calendar discovery may request access. Automated
+// pages check existing consent and never raise a system permission dialog.
+static void hqRequestCalendarAccess(EKEventStore *store, void (^access)(BOOL, NSError *)) {
+#if __has_include(<EventKit/EventKit.h>)
+    if (@available(macOS 14.0, *)) {
+#else
+    if ([store respondsToSelector:@selector(requestFullAccessToEventsWithCompletion:)]) {
+#endif
+        [store requestFullAccessToEventsWithCompletion:access];
+    } else {
+        [store requestAccessToEntityType:EKEntityTypeEvent completion:access];
+    }
+}
+
 static void hqListCalendars(EKEventStore *store, HQImportReply reply) {
     void (^access)(BOOL, NSError *) = ^(BOOL granted, NSError *error) {
         if (!granted || !hqCanReadCalendars()) {
@@ -65,15 +79,7 @@ static void hqListCalendars(EKEventStore *store, HQImportReply reply) {
             }
         }];
     };
-#if __has_include(<EventKit/EventKit.h>)
-    if (@available(macOS 14.0, *)) {
-#else
-    if ([store respondsToSelector:@selector(requestFullAccessToEventsWithCompletion:)]) {
-#endif
-        [store requestFullAccessToEventsWithCompletion:access];
-    } else {
-        [store requestAccessToEntityType:EKEntityTypeEvent completion:access];
-    }
+    hqRequestCalendarAccess(store, access);
 }
 
 static NSString *hqDate(NSDateComponents *parts) {
@@ -81,6 +87,22 @@ static NSString *hqDate(NSDateComponents *parts) {
 }
 
 static const NSCalendarUnit hqDateUnits = NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay;
+static NSString *hqEventKey(EKEvent *event, NSString *calendarKey, NSCalendar *clock) {
+    if (!calendarKey || !event.startDate) return nil;
+    NSString *item = hqDigest(event.calendarItemExternalIdentifier) ?: hqDigest(event.calendarItemIdentifier);
+    if (!item) return nil;
+    // A reschedule of a single event keeps the same key. For repeating items
+    // prefer the original occurrence, even if this instance has been moved.
+    NSString *instance = @"single";
+    if (event.hasRecurrenceRules || event.isDetached) {
+        NSDate *original = event.occurrenceDate ?: event.startDate;
+        instance = event.allDay
+            ? hqDate([clock components:hqDateUnits fromDate:original])
+            : [NSString stringWithFormat:@"%.0f", original.timeIntervalSince1970];
+    }
+    return hqDigest([NSString stringWithFormat:@"%@:%@:%@", calendarKey, item, instance]);
+}
+
 static NSDictionary *hqCalendarEvent(EKEvent *event, NSString *calendarKey, NSCalendar *clock) {
     NSDate *start = event.startDate, *end = event.endDate;
     if (!start || !end || [end compare:start] == NSOrderedAscending) return nil;
@@ -103,18 +125,8 @@ static NSDictionary *hqCalendarEvent(EKEvent *event, NSString *calendarKey, NSCa
     }
     if (minutes < 1 || minutes > 527040) return nil;
 
-    NSString *item = hqDigest(event.calendarItemExternalIdentifier) ?: hqDigest(event.calendarItemIdentifier);
-    if (!item) return nil;
-    // A reschedule of a single event keeps the same key. For repeating items
-    // prefer the original occurrence, even if this instance has been moved.
-    NSString *instance = @"single";
-    if (event.hasRecurrenceRules || event.isDetached) {
-        NSDate *original = event.occurrenceDate ?: start;
-        instance = event.allDay
-            ? hqDate([clock components:hqDateUnits fromDate:original])
-            : [NSString stringWithFormat:@"%.0f", original.timeIntervalSince1970];
-    }
-    NSString *key = hqDigest([NSString stringWithFormat:@"%@:%@:%@", calendarKey, item, instance]);
+    NSString *key = hqEventKey(event, calendarKey, clock);
+    if (!key) return nil;
     NSString *time = event.allDay ? @"" : [NSString stringWithFormat:@"%02ld:%02ld", (long)first.hour, (long)first.minute];
     NSString *title = hqCalendarField(event.title, 500);
     return @{@"id": key, @"title": title.length ? title : @"Untitled event",

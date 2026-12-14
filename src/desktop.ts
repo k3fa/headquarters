@@ -8,7 +8,10 @@ type Request =
   | { action: 'calendars' }
   | { action: 'events'; calendarId: string }
   | { action: 'mail' }
-  | { action: 'updateInfo' | 'releases' | 'chooseUpdate' }
+  | { action: 'internetAccounts' | 'mailAccounts' | 'calendarAccounts' | 'driveFolder' }
+  | { action: 'mailPage' | 'calendarPage' | 'drivePage'; accountId: string; cursor: string }
+  | { action: 'forgetFolder'; accountId: string }
+  | { action: 'updateInfo' | 'releases' | 'chooseUpdate' | 'downloadUpdate' | 'cancelUpdate' }
   | { action: 'installUpdate'; version: string }
 type Bridge = { postMessage: (request: Request) => Promise<unknown> }
 

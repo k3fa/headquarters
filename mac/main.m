@@ -103,7 +103,7 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
     NSMenu *bar = [[NSMenu alloc] initWithTitle:@""];
     NSMenu *items = submenu(bar, @"Headquarters");
     [items addItemWithTitle:@"About Headquarters" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
-    [items addItemWithTitle:@"Update Headquarters…" action:@selector(showUpdates:) keyEquivalent:@""].target = self;
+    [items addItemWithTitle:(hqReleasesURL() ? @"Check for Updates…" : @"Update Headquarters…") action:@selector(showUpdates:) keyEquivalent:@""].target = self;
     [items addItem:NSMenuItem.separatorItem];
     [items addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","].target = self;
     [items addItem:NSMenuItem.separatorItem];
@@ -138,7 +138,8 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
 - (void)showUpdates:(id)sender {
     if (!self.imports.document || !self.child.running || !isWorkspace(self.page.URL)) return;
     [self.window makeKeyAndOrderFront:self];
-    [self.page evaluateJavaScript:@"window.dispatchEvent(new Event('hq:updates'))" completionHandler:nil];
+    [self.page evaluateJavaScript:(hqReleasesURL() ? @"window.dispatchEvent(new Event('hq:check-updates'))" :
+                                  @"window.dispatchEvent(new Event('hq:updates'))") completionHandler:nil];
 }
 
 - (void)showSettings:(id)sender {

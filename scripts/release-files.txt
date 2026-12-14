@@ -5,12 +5,17 @@
 README.md
 START HERE.txt
 companion/README.md
+companion/SOURCES.md
 companion/accounts.mjs
 companion/check-install.cjs
 companion/desktop.mjs
 companion/ollama.mjs
 companion/openai.mjs
 companion/server.mjs
+companion/sourceReaders.mjs
+companion/sources.mjs
+companion/sourcesOAuth.mjs
+companion/sourcesStorage.mjs
 companion/test/browser.test.mjs
 companion/test/chromium.smoke.mjs
 companion/test/desktop.smoke.mjs
@@ -21,6 +26,8 @@ companion/test/local-daemon.mjs
 companion/test/ollama.test.mjs
 companion/test/plan.test.mjs
 companion/test/server.test.mjs
+companion/test/sourceReaders.test.mjs
+companion/test/sources.test.mjs
 index.html
 launchers/Start Headquarters.cmd
 launchers/Start Headquarters.command
@@ -28,10 +35,14 @@ launchers/Start Headquarters.sh
 mac/README.md
 mac/bundle.py
 mac/calendar.h
+mac/calendarSync.h
+mac/channel.mjs
 mac/cross.py
 mac/dev.py
+mac/driveSync.h
 mac/icon.mjs
 mac/mail.h
+mac/mailSync.h
 mac/main.m
 mac/native.h
 mac/platform.h
@@ -93,6 +104,7 @@ src/calendarRecurrence.ts
 src/calendarTime.ts
 src/desktop.ts
 src/emailFile.ts
+src/feed/AccountRows.tsx
 src/feed/Attention.tsx
 src/feed/Feed.tsx
 src/feed/FeedPreferences.tsx
@@ -115,11 +127,13 @@ src/plan/BriefPanels.tsx
 src/plan/Calendar.tsx
 src/plan/Editors.tsx
 src/plan/ExportDialog.tsx
+src/plan/Suggestions.tsx
 src/plan/TimeGrid.tsx
 src/plan/WorkPlan.tsx
 src/plan/calendar.css
 src/plan/calendarExport.ts
 src/plan/calendarMath.ts
+src/plan/connected.ts
 src/plan/index.tsx
 src/plan/logic.ts
 src/plan/plan.css
@@ -133,6 +147,16 @@ src/setup.css
 src/sourceDialog.css
 src/store.tsx
 src/style.css
+src/sync/Accounts.tsx
+src/sync/BrowserDialog.tsx
+src/sync/bridge.ts
+src/sync/context.tsx
+src/sync/db.ts
+src/sync/engine.ts
+src/sync/feed.ts
+src/sync/plan.ts
+src/sync/sync.css
+src/sync/types.ts
 src/textSlice.ts
 src/types.ts
 src/ui.tsx
@@ -172,8 +196,11 @@ tests/large-plan.spec.ts
 tests/large-plan.test.ts
 tests/links.spec.ts
 tests/links.test.ts
+tests/mac-download.spec.ts
 tests/mac-import.spec.ts
+tests/mac-mail-sync.test.ts
 tests/mac-update.spec.ts
+tests/macDownload.test.ts
 tests/macUpdate.test.ts
 tests/offline.spec.ts
 tests/onboarding.spec.ts
@@ -188,6 +215,12 @@ tests/search-unicode.spec.ts
 tests/search-unicode.test.ts
 tests/setup-provider.spec.ts
 tests/shell.spec.ts
+tests/sync-db.spec.ts
+tests/sync-feed.spec.ts
+tests/sync-mac.spec.ts
+tests/sync-oauth.spec.ts
+tests/sync-plan.spec.ts
+tests/sync-plan.test.ts
 tests/unicode-cuts.spec.ts
 tests/unicode-cuts.test.ts
 tests/webmanifest.spec.ts

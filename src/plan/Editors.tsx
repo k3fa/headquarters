@@ -16,6 +16,8 @@ import {
   validDate,
   validTime,
 } from './logic'
+import { dismissSuggestion } from './connected'
+import { taskSuggestionKey } from '../sync/plan'
 import { removeTask } from './taskLinks'
 import { statuses } from './WorkPlan'
 
@@ -127,6 +129,10 @@ export function TaskEditor() {
       (editing ? 'Updated' : 'Added') + ' “' + title + '”',
       'plan',
     )
+    if (modal?.suggestionKey) {
+      dismissSuggestion(modal.suggestionKey)
+      dismissSuggestion(taskSuggestionKey(today, saved.id))
+    }
     close()
     toast(copy ? 'Saved as a new item.' : editing ? 'Task updated' : 'Task added')
   }
@@ -149,6 +155,9 @@ export function TaskEditor() {
 
   return (
     <Dialog title={modal?.id ? 'Edit task' : 'New task'} onClose={conflict.dismiss}>
+      {modal?.suggestionKey && (
+        <p className="muted">Saving creates a workspace task that can be included in backups and Chat.</p>
+      )}
       <form className="planning-editor" onSubmit={save} noValidate onChange={clear}>
         <div className="form-grid">
           <label className="field full">

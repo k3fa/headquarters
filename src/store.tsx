@@ -234,6 +234,7 @@ export function Store({ children }: { children: ReactNode }) {
         ensureCurrent,
         registerChatDraft,
         replacementPending: status === 'replacement',
+        workspaceGeneration: persistence.state.generation,
         workspaceSaved: status === 'ready',
         editorRevision,
         reloadEditor,

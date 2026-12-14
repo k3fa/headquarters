@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { useHQ } from '../store'
 import type { Color, HQEvent, Project, Task } from '../types'
 import { asDate, displayTime } from '../utils'
+import { calendarLabel, useInspectEvent } from './connected'
 import { DAY, eventInterval, timeOf } from './logic'
 
 const colors: Record<Color, string> = {
@@ -132,7 +133,9 @@ export function AgendaRow({
   date: string
   compact?: boolean
 }) {
-  const { today, now, open } = useHQ()
+  const { today, now } = useHQ()
+  const inspect = useInspectEvent()
+  const readOnly = calendarLabel(event)
   const { start, end } = eventInterval(event, date)
   const currentMinute = now.getHours() * 60 + now.getMinutes()
   const isNow = date === today && !event.allDay && start <= currentMinute && end > currentMinute
@@ -150,12 +153,13 @@ export function AgendaRow({
       className={'planning-agenda-row' + (compact ? ' compact' : '')}
       type="button"
       style={itemColor(event.color)}
-      title={event.title + ' · ' + timing}
-      onClick={() => open({ kind: 'event', id: event.id })}
+      title={[event.title, timing, readOnly].filter(Boolean).join(' · ')}
+      onClick={() => inspect(event)}
     >
       <span className="planning-agenda-time">{label}</span>
       <span className="planning-agenda-title">
         <span className="planning-row-title">{event.title}</span>
+        {readOnly && <span className="planning-details">{readOnly}</span>}
         {detail && <span className="planning-details">{detail}</span>}
       </span>
       {isNow && <span className="planning-now">Now</span>}

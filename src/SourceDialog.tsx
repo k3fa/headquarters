@@ -1,3 +1,4 @@
+import { Accounts } from './sync/Accounts'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, Mail } from 'lucide-react'
 import { useHQ } from './store'
@@ -25,44 +26,50 @@ export function SourceConnections({ setup = false }: { setup?: boolean }) {
   const { open } = useHQ()
   const native = nativeImportAvailable()
   return (
-    <section className="hq-sources" aria-label="Calendar and email">
-      {!setup && (
-        <>
-          <h2>Calendar and email</h2>
-          <p className="muted">
-            {native
-              ? 'Import copies on this Mac. You choose what to share in Chat.'
-              : 'Preview files before saving copies in this browser.'}
-          </p>
-        </>
-      )}
-      <div className="panel data-rows">
-        <button onClick={() => open({ kind: 'import', id: importRoute('calendar') })}>
-          <CalendarDays aria-hidden />
-          <span>
-            <b>{native ? 'Connect Apple Calendar' : 'Import calendar'}</b>
-            <small>
+    <>
+      <Accounts />
+      <section className="hq-sources" aria-label="Calendar and email">
+        {!setup && (
+          <>
+            <h2>Calendar and email</h2>
+            <p className="muted">
               {native
-                ? 'Choose a calendar and review the next 30 days.'
-                : 'Choose an .ics file to preview events.'}
-            </small>
-          </span>
-          <ChevronRight aria-hidden />
-        </button>
-        <button onClick={() => open({ kind: 'import', id: importRoute('mail') })}>
-          <Mail aria-hidden />
-          <span>
-            <b>{native ? 'Connect Apple Mail' : 'Import email'}</b>
-            <small>
-              {native
-                ? 'Save messages you select in Mail as notes.'
-                : 'Choose an .eml file to save as a note.'}
-            </small>
-          </span>
-          <ChevronRight aria-hidden />
-        </button>
-      </div>
-    </section>
+                ? 'One-time imports. These copies won’t update automatically.'
+                : 'Preview files before saving copies in this browser.'}
+            </p>
+          </>
+        )}
+        {setup && native && (
+          <p className="muted">One-time imports. These copies won’t update automatically.</p>
+        )}
+        <div className="panel data-rows">
+          <button onClick={() => open({ kind: 'import', id: importRoute('calendar') })}>
+            <CalendarDays aria-hidden />
+            <span>
+              <b>{native ? 'Connect Apple Calendar' : 'Import calendar'}</b>
+              <small>
+                {native
+                  ? 'Choose a calendar and review the next 30 days.'
+                  : 'Choose an .ics file to preview events.'}
+              </small>
+            </span>
+            <ChevronRight aria-hidden />
+          </button>
+          <button onClick={() => open({ kind: 'import', id: importRoute('mail') })}>
+            <Mail aria-hidden />
+            <span>
+              <b>{native ? 'Connect Apple Mail' : 'Import email'}</b>
+              <small>
+                {native
+                  ? 'Save messages you select in Mail as notes.'
+                  : 'Choose an .eml file to save as a note.'}
+              </small>
+            </span>
+            <ChevronRight aria-hidden />
+          </button>
+        </div>
+      </section>
+    </>
   )
 }
 

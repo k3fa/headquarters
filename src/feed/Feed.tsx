@@ -1,3 +1,7 @@
+import { AccountRow, useAccountFeed } from './AccountRows'
+import { itemKey } from '../sync/BrowserDialog'
+import { useSync } from '../sync/context'
+import { names } from '../sync/bridge'
 import { useEffect, useRef, useState } from 'react'
 import { MessageCircle, Plus, SlidersHorizontal } from 'lucide-react'
 import { useHQ } from '../store'
@@ -18,10 +22,15 @@ import { CustomizeFeed } from './FeedPreferences'
 
 export function FeedPanel() {
   const { data, go, open } = useHQ()
+  const rows = useAccountFeed()
+  const shown = rows.slice(0, 2)
   const posts = postsForView(data.posts, defaultFilter, '', data.feedPreferences)
   return (
-    <BriefPanel page="feed" count={posts.length}>
-      {posts.slice(0, 3).map((post) => (
+    <BriefPanel page="feed" count={posts.length + rows.length}>
+      {shown.map((item) => (
+        <AccountRow compact key={itemKey(item)} item={item} />
+      ))}
+      {posts.slice(0, 3 - shown.length).map((post) => (
         <div key={post.id} className="feed-row">
           <CategoryIcon category={post.category} />
           <div className="feed-row-body">
@@ -32,7 +41,7 @@ export function FeedPanel() {
           <SaveButton post={post} />
         </div>
       ))}
-      {!posts.length && (
+      {!posts.length && !rows.length && (
         <div className="empty">
           <p>Save a link or update to see it here.</p>
           <button className="feed-link" onClick={() => open({ kind: 'post' })}>
@@ -45,17 +54,22 @@ export function FeedPanel() {
 }
 
 function FeedFilters({
+  account,
+  setAccount,
   filter,
   change,
   query,
   setQuery,
 }: {
+  account: string
+  setAccount: (id: string) => void
   filter: FeedFilter
   change: (patch: Partial<FeedFilter>) => void
   query: string
   setQuery: (value: string) => void
 }) {
   const { data } = useHQ()
+  const connections = useSync().sources
   const sources = [
     ...new Set(
       data.posts
@@ -85,9 +99,20 @@ function FeedFilters({
       </select>
       <select
         aria-label="Source or visibility"
-        value={filter.hidden ? 'hidden' : 'source/' + filter.source}
+        value={account ? 'sync/' + account : filter.hidden ? 'hidden' : 'source/' + filter.source}
         onChange={(event) => {
           const value = event.target.value
+          if (value.startsWith('sync/')) {
+            change({
+              hidden: false,
+              source: '',
+              category: '',
+              tab: filter.tab === 'Saved' ? 'For you' : filter.tab,
+            })
+            setAccount(value.slice(5))
+            return
+          }
+          setAccount('')
           change(
             value === 'hidden'
               ? { hidden: true, source: '', tab: 'For you' }
@@ -101,6 +126,15 @@ function FeedFilters({
             {source}
           </option>
         ))}
+        {!!connections.length && (
+          <optgroup label="Accounts">
+            {connections.map((s) => (
+              <option key={s.id} value={'sync/' + s.id}>
+                {s.label} · {names[s.kind]}
+              </option>
+            ))}
+          </optgroup>
+        )}
         <optgroup label="Visibility">
           <option value="hidden">Hidden</option>
         </optgroup>
@@ -117,6 +151,11 @@ export function Feed() {
   const [review, setReview] = useState<Post | null>(null)
   useEffect(() => setReview(null), [target])
   const filter = feedFilterFromTarget(target, data.posts)
+  const { sources, browse } = useSync()
+  const [source, setAccount] = useState('')
+  const allowed = !!filter && !filter.category && !filter.hidden && filter.tab !== 'Saved' && !filter.source
+  const account = allowed && sources.some((s) => s.id === source) ? source : ''
+  const rows = useAccountFeed(allowed, filter?.tab === 'Latest', query, account)
   const lastView = useRef('')
   const list = useRef<HTMLDivElement>(null)
   const returnFocus = useRef('')
@@ -175,12 +214,15 @@ export function Feed() {
     go('feed', comments ? 'comments/' + id : id)
   }
 
-  const change = (patch: Partial<FeedFilter>) =>
+  const change = (patch: Partial<FeedFilter>) => {
+    if (patch.tab === 'Saved' || patch.hidden || patch.category || patch.source) setAccount('')
     go('feed', feedFilterTarget({ ...filter, ...patch }, data.posts))
-  const filtered = Boolean(query || target)
-  const posts = postsForView(data.posts, filter, query, data.feedPreferences)
+  }
+  const filtered = Boolean(account || query || target)
+  const posts = account ? [] : postsForView(data.posts, filter, query, data.feedPreferences)
   const reset = () => {
     setQuery('')
+    setAccount('')
     go('feed')
   }
   return (
@@ -197,51 +239,75 @@ export function Feed() {
       </PageTitle>
       {customizing && <CustomizeFeed close={() => setCustomizing(false)} />}
       <div className="feed-reading-list" ref={list} tabIndex={-1}>
-        <FeedFilters {...{ filter, change, query, setQuery }} />
+        <FeedFilters {...{ filter, change, query, setQuery, account, setAccount }} />
         {filtered && (
           <div className="feed-filter-info">
             <span role="status">
-              {posts.length} {filter.hidden && 'hidden '}
-              {posts.length === 1 ? 'entry' : 'entries'}
+              {rows.length > 0 && 'Showing '}
+              {posts.length + rows.length} {filter.hidden && 'hidden '}
+              {posts.length + rows.length === 1 ? 'entry' : 'entries'}
             </span>
             <button className="feed-link" onClick={reset}>
               Clear filters
             </button>
           </div>
         )}
-        {posts.map((post) => (
-          <article className="feed-row feed-entry" key={post.id}>
-            <CategoryIcon category={post.category} />
-            <div className="feed-row-body">
-              <div className="feed-caption">
-                {post.source || 'Local entry'} · {post.category} · <Timestamp value={post.created} />
-              </div>
-              <h2>
-                <button className="feed-title" data-entry={post.id} onClick={() => show(post.id)}>
-                  {post.title}
-                </button>
-              </h2>
-              {post.body && <p className="feed-excerpt">{post.body}</p>}
-            </div>
-            <div className="feed-entry-actions">
-              <SaveButton post={post} />
-              <button
-                className="icon-btn"
-                title="Comments"
-                onClick={() => show(post.id, true)}
-                aria-label={
-                  post.comments.length +
-                  (post.comments.length === 1 ? ' comment on ' : ' comments on ') +
-                  post.title
-                }
-              >
-                <MessageCircle size={17} />
-                {post.comments.length}
+        {filter.tab === 'For you' && !!rows.length && (
+          <section className="feed-accounts" aria-label="From your accounts">
+            <header className="sync-heading">
+              <h2>From your accounts</h2>
+              <button className="feed-link" onClick={() => browse(account, query)}>
+                Browse all
               </button>
-            </div>
-          </article>
-        ))}
-        {!posts.length && (
+            </header>
+            {rows.map((item) => (
+              <AccountRow key={itemKey(item)} item={item} />
+            ))}
+          </section>
+        )}
+        {(filter.tab === 'Latest' && rows.length
+          ? [...posts, ...rows].sort(
+              (a, b) =>
+                ('at' in b ? b.at : Date.parse(b.created)) - ('at' in a ? a.at : Date.parse(a.created)),
+            )
+          : posts
+        ).map((post) =>
+          'at' in post ? (
+            <AccountRow key={itemKey(post)} item={post} />
+          ) : (
+            <article className="feed-row feed-entry" key={post.id}>
+              <CategoryIcon category={post.category} />
+              <div className="feed-row-body">
+                <div className="feed-caption">
+                  {post.source || 'Local entry'} · {post.category} · <Timestamp value={post.created} />
+                </div>
+                <h2>
+                  <button className="feed-title" data-entry={post.id} onClick={() => show(post.id)}>
+                    {post.title}
+                  </button>
+                </h2>
+                {post.body && <p className="feed-excerpt">{post.body}</p>}
+              </div>
+              <div className="feed-entry-actions">
+                <SaveButton post={post} />
+                <button
+                  className="icon-btn"
+                  title="Comments"
+                  onClick={() => show(post.id, true)}
+                  aria-label={
+                    post.comments.length +
+                    (post.comments.length === 1 ? ' comment on ' : ' comments on ') +
+                    post.title
+                  }
+                >
+                  <MessageCircle size={17} />
+                  {post.comments.length}
+                </button>
+              </div>
+            </article>
+          ),
+        )}
+        {!posts.length && !rows.length && (
           <div className="empty">
             <p>
               {query || filter.source || filter.category

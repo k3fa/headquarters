@@ -8,12 +8,14 @@ export function Dialog({
   onClose,
   wide = false,
   blocking = false,
+  onEscape,
 }: {
   title: string
   children: ReactNode
   onClose: () => void
   wide?: boolean
   blocking?: boolean
+  onEscape?: () => void
 }) {
   const id = useId()
   const ref = useRef<HTMLDialogElement>(null)
@@ -39,7 +41,8 @@ export function Dialog({
         // close only the top native dialog, leaving any underlying review open.
         e.stopPropagation()
         e.preventDefault()
-        if (!blocking) onClose()
+        if (onEscape) onEscape()
+        else if (!blocking) onClose()
       }}
       onClick={(e) => {
         if (!blocking && e.target === ref.current) {

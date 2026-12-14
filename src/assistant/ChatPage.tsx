@@ -18,6 +18,8 @@ import { displayTime } from '../utils'
 import { ProviderError } from '../providers'
 import { actionList } from './actions'
 import type { Action } from './actions'
+import { useCalendarEvents } from '../plan/connected'
+import { originOf } from '../sync/plan'
 import { conflicts } from './planner'
 import { readableDate } from './commands'
 import { scopeLabel } from './context'
@@ -33,7 +35,9 @@ const quickStarts = [
 ] as const
 
 function Change({ action, applied, pending }: { action: Action; applied: boolean; pending: boolean }) {
-  const { data } = useHQ()
+  // Consult connected calendars for a local overlap warning only. Never
+  // add their names, titles or times to the chat or provider context.
+  const calendar = useCalendarEvents(pending && action.type === 'event')
   if (isEdit(action)) {
     const complete = action.type === 'complete'
     return (
@@ -50,7 +54,7 @@ function Change({ action, applied, pending }: { action: Action; applied: boolean
     )
   }
   const title = action.type === 'task' ? 'Task' : action.type === 'event' ? 'Calendar event' : 'Note'
-  const overlaps = pending ? conflicts(action, data.events) : []
+  const overlaps = pending ? conflicts(action, calendar) : []
   const detail =
     action.type === 'note'
       ? action.text
@@ -76,7 +80,8 @@ function Change({ action, applied, pending }: { action: Action; applied: boolean
       {!!overlaps.length && (
         <div className="hq-ai-conflict">
           <CircleAlert size={16} aria-hidden />
-          Overlaps {overlaps.map((event) => event.title).join(', ')}
+          Overlaps{' '}
+          {overlaps.map((event) => (originOf(event) ? 'a read-only calendar event' : event.title)).join(', ')}
         </div>
       )}
     </li>
