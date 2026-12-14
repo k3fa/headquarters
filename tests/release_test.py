@@ -134,5 +134,57 @@ class ReleaseTests(unittest.TestCase):
                 release.source_names(self.root)
 
 
+class MailBridgeTests(unittest.TestCase):
+    def test_mail_pipe_selectors(self):
+        # A JS-only test of the script cannot detect an invented selector in
+        # the SDK-free declarations. Exercise the release guard independently.
+        sys.path.insert(0, str(ROOT))
+        from mac.bundle import check_mail_reader
+        check_mail_reader(b'\0readDataToEndOfFileAndReturnError:\0')
+        for invalid in [b'\0readToEndReturningError:\0', b'\0unrelated:\0',
+                        b'\0readDataToEndOfFileAndReturnError:\0readToEndReturningError:\0']:
+            with self.assertRaisesRegex(ValueError, 'NSFileHandle'):
+                check_mail_reader(invalid)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Requires macOS Foundation and osascript')
+    def test_native_mail_worker(self):
+        # Compile the actual worker against Apple's SDK. Use real pipes in both
+        # directions, replacing the Mail application with a single empty fixture.
+        header = (ROOT / 'mac/mailSync.h').read_text(encoding='utf-8')
+        target = "Application('com.apple.mail')"
+        self.assertEqual(header.count(target), 1)
+        fixture = header.replace(target, """({
+            running: () => true, accounts: () => [{id: () => 'one', name: () => 'Example',
+            emailAddresses: () => [], mailboxes: []}]})""".replace('\n', ' '))
+        self.assertNotIn('Application(', fixture)
+        self.assertNotIn('com.apple.mail', fixture)
+        main = r"""
+#include <stdlib.h>
+int main(void) {
+    @autoreleasepool {
+        hqMailAccounts(^(id result, NSString *error) {
+            NSArray *accounts = result[@"accounts"];
+            if (error || accounts.count != 1 || ![accounts[0][@"label"] isEqualToString:@"Example"]) exit(1);
+            hqMailPage(accounts[0][@"id"], @"", ^(id page, NSString *problem) {
+                if (problem || !page || [page[@"items"] count] || ![page[@"next"] isEqualToString:@""]) exit(2);
+                exit(0);
+            });
+        });
+        [[NSRunLoop mainRunLoop] run];
+        return 3;
+    }
+}
+"""
+        with tempfile.TemporaryDirectory() as scratch:
+            source = Path(scratch) / 'mail.m'
+            output = Path(scratch) / 'mail'
+            (Path(scratch) / 'fixture.h').write_text(fixture, encoding='utf-8')
+            source.write_text('#import "fixture.h"\n' + main, encoding='utf-8')
+            subprocess.run(['xcrun', 'clang', '-fobjc-arc', '-fblocks', '-Werror=objc-method-access',
+                            '-I', ROOT / 'mac', '-framework', 'Foundation', '-framework', 'AppKit',
+                            '-framework', 'EventKit', source, '-o', output], check=True)
+            subprocess.run([output], check=True, timeout=45)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

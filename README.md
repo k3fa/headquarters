@@ -1,9 +1,5 @@
 # Headquarters
 
-**[Download Headquarters 0.5.0 for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.5.0)** · Beta
-
-Mac users can connect Mail, Calendar and Drive folders, then see a suggested work plan and feed. The [v0.5.0 source tag](https://github.com/k3fa/headquarters/tree/v0.5.0) matches the source shipped in every download. The Mac beta is ad hoc signed and has not been notarized by Apple.
-
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
@@ -18,6 +14,8 @@ A private, local-first daily workspace with a planner, a personal feed and a cha
 **Moving from a browser?** The native Mac app has its own storage. In the old version use **Settings → Export backup** first. Choose **Restore backup** on the first setup screen, or restore from Settings later. Keep the original copy until you have checked the result. Reconnect providers and file permissions separately. The Mac app imports copies of files. Persistent file links require a supported browser.
 
 ## Updating the Mac app
+
+Version 0.5.1 fixes a Mac crash while finding Apple Mail accounts or reading a mailbox. From 0.5.0, choose **Headquarters → Check for Updates…** before trying **Find accounts** again. After reopening, check that Settings shows version 0.5.1 (build 501). Keep Apple Mail open during discovery and syncing.
 
 In 0.5.0 and later choose **Headquarters → Check for Updates…** or **Settings → App updates → Check for updates**. The app checks the public GitHub downloads branch over HTTPS. If a newer release is available, Headquarters downloads the Mac build for the installed architecture and verifies its checksum and Ed25519 release signature. Review the version and select **Install and Reopen**. You can cancel before installation. The previous copy is retained for recovery. You can also use **Choose update ZIP…** with an intact, signed download.
 

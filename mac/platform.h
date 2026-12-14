@@ -221,7 +221,7 @@ __attribute__((objc_root_class))
 + (instancetype)fileHandleWithNullDevice;
 @property(readonly) int fileDescriptor;
 - (BOOL)closeAndReturnError:(NSError **)error;
-- (NSData *)readToEndReturningError:(NSError **)error;
+- (NSData *)readDataToEndOfFileAndReturnError:(NSError **)error;
 - (BOOL)writeData:(NSData *)data error:(NSError **)error;
 @end
 @interface NSPipe : NSObject

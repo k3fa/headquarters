@@ -1,5 +1,5 @@
 Headquarters
-Personal daily planner and AI workspace · Beta 0.5.0
+Personal daily planner and AI workspace · Beta 0.5.1
 
 If your Mac download extracted to Headquarters.app, drag it to Applications and open it. It runs without Terminal. To quit, press Command-Q. This beta is ad hoc signed and has not been notarized by Apple. Respect any system security warnings.
 

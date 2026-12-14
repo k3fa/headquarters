@@ -31,6 +31,14 @@ def check_arch(data, arch):
     return commands
 
 
+def check_mail_reader(data):
+    # The SDK-free compiler trusts our declarations. Check the actual selector
+    # shipped in both architectures, independently of the JavaScript fixtures.
+    if (b'readDataToEndOfFileAndReturnError:\0' not in data or
+            b'readToEndReturningError:\0' in data):
+        raise ValueError('Unsupported NSFileHandle selector in the Mail worker')
+
+
 def check_host(data, arch, info, resources):
     libraries = set()
     signature = None
@@ -45,6 +53,7 @@ def check_host(data, arch, info, resources):
             signature = struct.unpack_from('<I', data, at + 8)[0]
     if not signature or not {'AppKit', 'WebKit', 'Foundation', 'EventKit'}.issubset(libraries):
         raise ValueError('Missing system frameworks or signature')
+    check_mail_reader(data)
     magic, _, count = struct.unpack_from('>3I', data, signature)
     if magic != 0xfade0cc0:
         raise ValueError('Invalid superblob')
@@ -76,7 +85,7 @@ def validate_zip(archive, arch, version, files):
         config = plistlib.loads(info)
         if config['CFBundleShortVersionString'] != version or config['CFBundleIdentifier'] != BUNDLE:
             raise ValueError('Bundle identity mismatch')
-        if (config.get('CFBundleVersion') != '500' or
+        if (config.get('CFBundleVersion') != '501' or
                 config.get('NSCalendarsUsageDescription') != CALENDAR_USAGE or
                 config.get('NSCalendarsFullAccessUsageDescription') != CALENDAR_USAGE or
                 config.get('NSAppleEventsUsageDescription') != MAIL_USAGE):
@@ -111,7 +120,7 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
                       CFBundleExecutable='Headquarters', CFBundleIconFile='Headquarters.icns',
                       CFBundleIdentifier=BUNDLE, CFBundleInfoDictionaryVersion='6.0',
                       CFBundleName='Headquarters', CFBundlePackageType='APPL',
-                      CFBundleShortVersionString=version, CFBundleVersion='500',
+                      CFBundleShortVersionString=version, CFBundleVersion='501',
                       NSCalendarsUsageDescription=CALENDAR_USAGE,
                       NSCalendarsFullAccessUsageDescription=CALENDAR_USAGE,
                       NSAppleEventsUsageDescription=MAIL_USAGE,

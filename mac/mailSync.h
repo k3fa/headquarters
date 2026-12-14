@@ -233,7 +233,13 @@ static void hqMailWorker(NSDictionary *request, HQImportReply reply) {
                     if (pending.running) [pending terminate];
                 }];
             }];
-            NSData *data = [outbox.fileHandleForReading readToEndReturningError:NULL];
+            NSData *data = [outbox.fileHandleForReading readDataToEndOfFileAndReturnError:NULL];
+            if (!data) {
+                // No reader remains to drain a response larger than the pipe.
+                if (worker.running) [worker terminate];
+                reply(nil, @"unavailable");
+                return;
+            }
             [worker waitUntilExit];
             if (worker.terminationStatus != 0) {
                 reply(nil, worker.terminationStatus == 15 ? @"timeout" : @"unavailable");
