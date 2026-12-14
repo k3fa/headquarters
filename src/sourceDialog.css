@@ -1,0 +1,65 @@
+.hq-sources + section {
+  margin-top: 26px;
+}
+.hq-sources .data-rows button:focus-visible {
+  outline-offset: -3px;
+}
+.hq-sources .data-rows span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hq-source-dialog .hq-review {
+  margin-top: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hq-source-dialog .field {
+  min-width: 0;
+}
+.hq-source-dialog .hq-check {
+  min-height: 40px;
+  margin: 0;
+  cursor: pointer;
+}
+.hq-source-dialog li .hq-check {
+  align-items: flex-start;
+}
+.hq-source-dialog li .hq-check input {
+  margin-top: 3px;
+}
+.hq-source-dialog .hq-check span span {
+  display: block;
+  color: var(--muted);
+}
+.hq-source-dialog details {
+  margin-left: 26px;
+}
+.hq-source-dialog details summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.hq-source-dialog details pre {
+  max-height: none;
+  padding: 0;
+}
+.hq-source-dialog .hq-ai-link,
+.hq-source-dialog .btn,
+.hq-source-dialog select {
+  min-height: 40px;
+}
+.hq-select-all,
+.hq-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (max-width: 390px) {
+  .hq-ai-copy.hq-source-dialog {
+    gap: 10px;
+  }
+  .hq-source-dialog .actions {
+    margin-top: 0;
+  }
+}

@@ -1322,3 +1322,12 @@ dialog::backdrop {
 kbd[data-keys]::after {
   content: attr(data-keys);
 }
+.hq-app-updates {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 470px) {
+  .hq-app-updates .page-tools,
+  .hq-app-updates .btn {
+    width: 100%;
+  }
+}

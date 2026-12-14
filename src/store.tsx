@@ -179,6 +179,7 @@ export function Store({ children }: { children: ReactNode }) {
   } = persistence
   useEffect(() => {
     const nav = () => {
+      if (document.querySelector('dialog[data-blocking]')) return
       close()
       setRoute(route())
     }
@@ -233,6 +234,7 @@ export function Store({ children }: { children: ReactNode }) {
         ensureCurrent,
         registerChatDraft,
         replacementPending: status === 'replacement',
+        workspaceSaved: status === 'ready',
         editorRevision,
         reloadEditor,
         toast,

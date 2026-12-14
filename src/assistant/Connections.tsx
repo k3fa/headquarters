@@ -1,3 +1,4 @@
+import { SourceConnections } from '../SourceDialog'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Check, Cpu, Download, ExternalLink, Monitor, RotateCw } from 'lucide-react'
@@ -489,6 +490,7 @@ export function Connections({ children, setup = false }: { children?: ReactNode;
   return (
     <div className={setup ? 'hq-ai-connections hq-ai-setup' : 'hq-ai-connections'}>
       {!setup && <PageTitle title="Connections" />}
+      {!setup && <SourceConnections />}
       <section
         aria-labelledby={setup ? undefined : 'hq-ai-heading'}
         aria-label={setup ? 'AI providers' : undefined}

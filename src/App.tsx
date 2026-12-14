@@ -316,11 +316,23 @@ function Workspace() {
     function settings() {
       if (!document.querySelector('dialog[open]')) go('settings')
     }
-    if (isMacApp()) addEventListener('hq:settings', settings)
+    function updates() {
+      if (document.querySelector('dialog[open],form[data-draft]')) return
+      const heading = document.querySelector<HTMLElement>('#app-updates')
+      if (heading) {
+        heading.focus({ preventScroll: true })
+        heading.closest('section')?.scrollIntoView({ block: 'center' })
+      } else go('settings', 'updates')
+    }
+    if (isMacApp()) {
+      addEventListener('hq:settings', settings)
+      addEventListener('hq:updates', updates)
+    }
     addEventListener('keydown', keys)
     return () => {
       removeEventListener('keydown', keys)
       removeEventListener('hq:settings', settings)
+      removeEventListener('hq:updates', updates)
       desktop.removeEventListener('change', update)
     }
   }, [open, go])

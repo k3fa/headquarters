@@ -8,12 +8,16 @@ import os
 import subprocess
 
 FRAMEWORKS = {
-    "Foundation": ("C", """NSArray NSBundle NSData NSDictionary NSFileHandle NSFileManager
-        NSHTTPURLResponse NSMapTable NSOperationQueue NSPipe NSString NSTask NSThread
-        NSTimer NSURL NSURLRequest NSUUID""", ["_NSHomeDirectory", "_NSTemporaryDirectory"]),
+    "Foundation": ("C", """NSAppleScript NSArray NSBundle NSCalendar NSData NSDate NSDictionary NSFileHandle NSFileManager
+        NSHTTPURLResponse NSJSONSerialization NSMapTable NSMutableArray NSNumber NSOperationQueue
+        NSPipe NSProcessInfo NSString NSTask NSThread
+        NSTimer NSTimeZone NSURL NSURLRequest NSUUID""", ["_NSHomeDirectory", "_NSTemporaryDirectory",
+            "_NSAppleScriptErrorNumber", "_NSCalendarIdentifierGregorian"]),
     "AppKit": ("C", """NSAlert NSApplication NSImageView NSMenu NSMenuItem NSOpenPanel
         NSProgressIndicator NSSavePanel NSScreen NSTextField NSView NSWindow NSWorkspace""", []),
-    "WebKit": ("A", "WKWebView WKWebViewConfiguration", []),
+    "WebKit": ("A", "WKContentWorld WKWebView WKWebViewConfiguration", []),
+    "EventKit": ("A", "EKEventStore", []),
+    "UniformTypeIdentifiers": ("A", "UTType", []),
     "CoreFoundation": ("A", "", ["___CFConstantStringClassReference"]),
 }
 OBJC = """_OBJC_CLASS_$_NSObject _OBJC_METACLASS_$_NSObject ___objc_personality_v0

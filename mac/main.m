@@ -1,5 +1,5 @@
 // Headquarters desktop host. The WebKit view and the app's private companion
-// share a lifetime. No shell, remote WebView navigation or IPC command bridge.
+// share a lifetime. Only fixed, app-bound requests reach the Mac adapters.
 #import "platform.h"
 
 #define ROOT @"http://127.0.0.1:4317/"
@@ -7,6 +7,8 @@
 static BOOL isWorkspace(NSURL *url) {
     return [url.absoluteString hasPrefix:ROOT] && [url.path isEqualToString:@"/"];
 }
+
+#import "native.h"
 
 // A boot URL and a one-time external sign-in handoff are distinct capabilities.
 // Enforce exact length and alphabet, including the absence of query/fragment.
@@ -80,6 +82,7 @@ static NSString *exportName(NSString *name, NSString *type) {
 @interface Headquarters : NSObject <NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate>
 @property(strong) NSWindow *window;
 @property(strong) WKWebView *page;
+@property(strong) HQNativeImports *imports;
 @property(strong) NSTask *child;
 @property(strong) NSFileHandle *lifetime;
 @property(strong) NSTimer *deadline;
@@ -100,6 +103,7 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
     NSMenu *bar = [[NSMenu alloc] initWithTitle:@""];
     NSMenu *items = submenu(bar, @"Headquarters");
     [items addItemWithTitle:@"About Headquarters" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [items addItemWithTitle:@"Update Headquarters…" action:@selector(showUpdates:) keyEquivalent:@""].target = self;
     [items addItem:NSMenuItem.separatorItem];
     [items addItemWithTitle:@"Settings…" action:@selector(showSettings:) keyEquivalent:@","].target = self;
     [items addItem:NSMenuItem.separatorItem];
@@ -129,6 +133,12 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
     [windows addItemWithTitle:@"Bring All to Front" action:@selector(arrangeInFront:) keyEquivalent:@""];
     app.mainMenu = bar;
     app.windowsMenu = windows;
+}
+
+- (void)showUpdates:(id)sender {
+    if (!self.imports.document || !self.child.running || !isWorkspace(self.page.URL)) return;
+    [self.window makeKeyAndOrderFront:self];
+    [self.page evaluateJavaScript:@"window.dispatchEvent(new Event('hq:updates'))" completionHandler:nil];
 }
 
 - (void)showSettings:(id)sender {
@@ -173,6 +183,10 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
     [self.deadline invalidate];
     self.deadline = nil;
     self.entry = nil;
+    [self.imports reset];
+    [self.page.configuration.userContentController removeScriptMessageHandlerForName:@"hqImport"
+                                                                        contentWorld:WKContentWorld.pageWorld];
+    self.imports = nil;
     self.page.navigationDelegate = nil;
     self.page.UIDelegate = nil;
     [self.page stopLoading];
@@ -270,19 +284,37 @@ static NSMenu *submenu(NSMenu *parent, NSString *name) {
     self.entry = line;
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     configuration.applicationNameForUserAgent = @"HeadquartersMac/1";
+    self.imports = [HQNativeImports new];
+    self.imports.child = self.child;
+    [configuration.userContentController addScriptMessageHandlerWithReply:self.imports
+        contentWorld:WKContentWorld.pageWorld name:@"hqImport"];
     self.page = [[WKWebView alloc] initWithFrame:self.window.contentView.bounds configuration:configuration];
+    self.imports.view = self.page;
     self.page.UIDelegate = self;
     self.page.navigationDelegate = self;
     [self.page loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:line]]];
 }
 
+- (void)webView:(WKWebView *)view didStartProvisionalNavigation:(WKNavigation *)navigation {
+    if (self.page == view) [self.imports reset];
+}
+
 - (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation {
-    if (self.page != view || !self.entry || !isWorkspace(view.URL)) return;
+    if (self.page != view || !isWorkspace(view.URL)) return;
+    if (!self.imports.document) self.imports.document = [NSObject new];
+    if (!self.entry) return;
     [self.deadline invalidate];
     self.deadline = nil;
     self.entry = nil;
     self.window.contentView = view;
     [self.window makeFirstResponder:view];
+    if (hqUpdateFailed()) {
+        NSAlert *failure = alert(@"Headquarters couldn’t finish updating",
+            [NSString stringWithFormat:@"Version %@ reopened. Your saved workspace is still here. Download a fresh update ZIP and try again.",
+                hqInfo(@"CFBundleShortVersionString")]);
+        [failure addButtonWithTitle:@"OK"];
+        [failure beginSheetModalForWindow:self.window completionHandler:nil];
+    }
 }
 
 - (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {

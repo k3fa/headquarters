@@ -152,6 +152,7 @@ export type AppContext = {
   ensureCurrent: () => boolean
   registerChatDraft: (text: string) => void
   replacementPending: boolean
+  workspaceSaved: boolean
   reloadEditor: () => void
   editorRevision: number
   update: (fn: (draft: Data) => void, description?: string, page?: Page) => void

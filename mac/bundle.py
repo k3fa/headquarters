@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import plistlib
+import re
 import struct
 import subprocess
 import sys
@@ -13,6 +14,8 @@ from .cross import compile_host
 
 CPUS = {'arm64': 0x100000C, 'x86_64': 0x1000007}
 BUNDLE = 'app.headquarters.daybook'
+CALENDAR_USAGE = 'Headquarters reads the calendar you choose to preview upcoming events. It won’t change your calendars.'
+MAIL_USAGE = 'Headquarters asks Mail for messages you select so you can save them as notes. It won’t change or send mail.'
 
 
 def check_arch(data, arch):
@@ -40,7 +43,7 @@ def check_host(data, arch, info, resources):
             libraries.add(lib.split('/')[-1])
         elif code == 29:
             signature = struct.unpack_from('<I', data, at + 8)[0]
-    if not signature or not {'AppKit', 'WebKit', 'Foundation'}.issubset(libraries):
+    if not signature or not {'AppKit', 'WebKit', 'Foundation', 'EventKit'}.issubset(libraries):
         raise ValueError('Missing system frameworks or signature')
     magic, _, count = struct.unpack_from('>3I', data, signature)
     if magic != 0xfade0cc0:
@@ -73,6 +76,11 @@ def validate_zip(archive, arch, version, files):
         config = plistlib.loads(info)
         if config['CFBundleShortVersionString'] != version or config['CFBundleIdentifier'] != BUNDLE:
             raise ValueError('Bundle identity mismatch')
+        if (config.get('CFBundleVersion') != '401' or
+                config.get('NSCalendarsUsageDescription') != CALENDAR_USAGE or
+                config.get('NSCalendarsFullAccessUsageDescription') != CALENDAR_USAGE or
+                config.get('NSAppleEventsUsageDescription') != MAIL_USAGE):
+            raise ValueError('Invalid native import configuration')
         for path in ['MacOS/Headquarters', 'Resources/runtime/node']:
             if (z.getinfo(prefix + path).external_attr >> 16) != 0o100755:
                 raise ValueError('Missing executable mode')
@@ -103,16 +111,25 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
                       CFBundleExecutable='Headquarters', CFBundleIconFile='Headquarters.icns',
                       CFBundleIdentifier=BUNDLE, CFBundleInfoDictionaryVersion='6.0',
                       CFBundleName='Headquarters', CFBundlePackageType='APPL',
-                      CFBundleShortVersionString=version, CFBundleVersion='300',
+                      CFBundleShortVersionString=version, CFBundleVersion='401',
+                      NSCalendarsUsageDescription=CALENDAR_USAGE,
+                      NSCalendarsFullAccessUsageDescription=CALENDAR_USAGE,
+                      NSAppleEventsUsageDescription=MAIL_USAGE,
                       LSMinimumSystemVersion='13.5', LSApplicationCategoryType='public.app-category.productivity',
                       NSHighResolutionCapable=True, NSPrincipalClass='NSApplication',
                       NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True))
+        releases = os.environ.get('HQ_RELEASES_URL')
+        if releases and not development:
+            if not re.fullmatch(r'https://github[.]com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases', releases):
+                raise ValueError('Use the private GitHub releases page without credentials or query parameters')
+            config['HQReleasesURL'] = releases
         if development:
             config['CFBundleIdentifier'] += '.dev'
         (contents / 'Info.plist').write_bytes(plistlib.dumps(config))
         if sys.platform == 'darwin':
             subprocess.run(['xcrun','clang','-arch',arch,'-mmacosx-version-min=13.5','-Os','-fobjc-arc',
-                            '-fblocks','-framework','AppKit','-framework','WebKit',root/'mac/main.m','-o',exe],check=True)
+                            '-fblocks','-framework','AppKit','-framework','WebKit',
+                            '-framework','EventKit','-framework','UniformTypeIdentifiers','-framework','Foundation',root/'mac/main.m','-o',exe],check=True)
         else:
             compile_host(arch, work / 'Headquarters')
             (work / 'Headquarters').rename(exe)
@@ -125,6 +142,8 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
         resources['dist/index.html'] = b'\n'.join(line for line in resources['dist/index.html'].split(b'\n')
                                                if b'<link rel="manifest"' not in line)
         resources.update(runtime)
+        resources['updater/update.mjs'] = files['mac/update.mjs']
+        resources['updater/public.pem'] = files['mac/public.pem']
         resources['Headquarters.icns'] = icon.read_bytes()
         resources['Source/Headquarters.zip'] = portable.read_bytes()
         for name, content in resources.items():
@@ -148,5 +167,8 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
                 info.external_attr = (0o100755 if file in (exe, contents/'Resources/runtime/node') else 0o100644) << 16
                 z.writestr(info, file.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=5)
         validate_zip(output,arch,version,resources)
+        if os.environ.get('HQ_UPDATE_KEY'):
+            subprocess.run(['node', root / 'mac/sign.mjs', output, version, arch], cwd=root, check=True)
+            validate_zip(output, arch, version, resources)
         print(output.name, output.stat().st_size, 'verified', arch, flush=True)
         return hashlib.sha256(output.read_bytes()).hexdigest() + '  ' + output.name

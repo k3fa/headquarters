@@ -1,9 +1,5 @@
 # Headquarters
 
-**[Download Headquarters for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.3.0)** · Private beta
-
-Choose your device in the release table. On a Mac, download the ZIP for your chip to get **Headquarters.app**. The [v0.3.0 source tag](https://github.com/k3fa/headquarters/tree/v0.3.0) matches the source inside the verified builds.
-
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
@@ -13,7 +9,19 @@ A private, local-first daily workspace with a planner, a personal feed and a cha
 3. This private test build has an ad hoc signature. It has no Apple Developer ID signature or notarization. Gatekeeper may block it. Respect security warnings and use the browser version if necessary.
 4. Close the window with Command-W. Click Headquarters in the Dock to reopen it. **Command-Q** quits the app and stops its companion. If port 4317 is busy, close the previous local Headquarters launcher before opening the app.
 
-**Moving from the browser or an earlier version?** The native Mac app has its own storage. In the old version use **Settings → Export backup** first. Choose **Restore backup** on the first setup screen, or restore from Settings later. Keep the original copy until you have checked the result. Reconnect providers and file permissions separately. The Mac app imports copies of files. Persistent file links require a supported browser.
+**Already using Headquarters.app?** Export a backup in Settings, quit with Command-Q, then replace the app in Applications. Reopen it and choose **Connections → Calendar and email**. The app keeps its bundle identifier and local workspace. If you see an empty workspace, you can restore the backup during setup.
+
+**Moving from a browser?** The native Mac app has its own storage. In the old version use **Settings → Export backup** first. Choose **Restore backup** on the first setup screen, or restore from Settings later. Keep the original copy until you have checked the result. Reconnect providers and file permissions separately. The Mac app imports copies of files. Persistent file links require a supported browser.
+
+## Updating the Mac app
+
+**First upgrade from 0.3.0** — Back up the workspace, quit Headquarters, unzip the matching 0.4.1 download, and replace Headquarters.app in Applications. Open the updated copy. This first upgrade adds the update menu.
+
+**Future updates** — Choose **Headquarters → Update Headquarters…** or **Settings → App updates**. Select **View releases** to open the private repository in your default browser. Sign in to GitHub there if needed. Download the ZIP named in Settings for your Mac. Keep it zipped. If your browser expands archives automatically, keep the original ZIP or use a browser that retains it. Select **Choose update ZIP…** and pick the download. Headquarters checks its release signature, version and processor before asking whether to **Install and Reopen**.
+
+The updater runs on demand. It never asks for a GitHub token or sends your workspace anywhere. The installed copy must be named Headquarters.app in Applications or your personal Applications folder, with permission to replace it. Save unfinished edits first. Keep a backup and respect macOS security warnings. If macOS prevents an update, keep the last working copy and use the verified manual download when permitted.
+
+The private release signature is separate from Apple Developer ID signing and notarization. The Mac app does not check for new versions in the background.
 
 ## Other downloads
 
@@ -26,6 +34,17 @@ The portable launchers check for a compatible Node.js version and check the app 
 Start with an empty workspace. Give it an optional display name, connect your own provider or stay with the offline local planner, and import an ICS calendar, notes or files. Your setup progress is saved on this device. **Skip setup** opens your brief and **Settings → Review setup** lets you revisit these choices. Saved workspaces continue to open normally.
 
 Choose categories to prioritize in **For you** and the brief. Add your first entry or copy a selected note. The feed comes from your entries. Choosing interests does not subscribe you to external publishers. **Latest** and **Saved** keep their existing order.
+
+## Calendar and email
+
+Choose **Connections → Calendar and email** or use **Your data** during setup. You can review and save local copies without providing passwords to Headquarters. Imports run only when you ask. Changes and deletions do not sync automatically in either direction.
+
+- **Apple Calendar** — Choose **Connect Apple Calendar → Show calendars**. Allow access and select a calendar. Review up to 200 events starting today through the next 29 local days. Select events and click **Import**. The Calendar toolbar also opens this picker. The app copies titles, dates, times, durations and locations. It leaves out attendees and event notes.
+- **Apple Mail** — Select up to 25 messages in Mail. Return to Headquarters and choose **Connect Apple Mail → Preview selected messages**. Check the sender and expand **Show excerpt** before choosing which messages to save. Each becomes a searchable note with a subject, sender, date and up to 20,000 characters of text. Headquarters does not scan your inbox, send mail, change messages or save attachments.
+- **Gmail, Google Calendar, Outlook and other accounts** — Use accounts already in the Mac apps. If an account is missing, add it with **Calendar → Add Account** or **Mail → Add Account** in the corresponding Apple app. Headquarters does not ask for separate Google or Microsoft credentials.
+- **Other platforms or file imports** — Choose **Import calendar** for an iCalendar file (.ics) or **Import email** for one saved message (.eml). On Mac, use the file option inside each dialog. Files are limited to 4 MB. Email files accept up to 80,000 decoded characters and omit attachments. HTML mail becomes plain text without loading remote content. If a protected or unsupported message cannot be read, paste your chosen excerpt into **Add note**.
+
+The Mac app asks for permission on first use. macOS can require full calendar access to read events and Automation permission to ask Mail for the selection. To review or revoke these permissions, open **System Settings → Privacy & Security → Calendars** or **Automation → Headquarters**. Previously saved copies stay in Headquarters until you remove them. Repeating an import skips recognized duplicates and preserves edits. Imports do not send anything to AI. Check your selected Chat context before sharing calendar or note content.
 
 ## A first day
 

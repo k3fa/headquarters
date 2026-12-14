@@ -1,7 +1,9 @@
 Headquarters
-Personal daily planner and AI workspace · Prototype 0.3.0
+Personal daily planner and AI workspace · Prototype 0.4.1
 
 If your Mac download extracted to Headquarters.app, drag it to Applications and open it. It runs without Terminal. To quit, press Command-Q. This private beta is ad hoc signed and has not been notarized by Apple. Respect any system security warnings.
+
+For your first Mac upgrade from 0.3.0, export a backup, quit and replace the old app in Applications. After this upgrade, use Headquarters → Update Headquarters… or Settings → App updates. Select View releases, download the matching Mac ZIP in your browser, and keep it zipped. Select Choose update ZIP… to verify it and confirm Install and Reopen.
 
 For the portable edition and the Windows and Linux packages, follow these steps.
 
@@ -20,6 +22,9 @@ For the portable edition and the Windows and Linux packages, follow these steps.
 4. Choose Connections. For an eligible ChatGPT plan, select Continue with ChatGPT and review the permissions on OpenAI’s site. OpenRouter has separate billing. Ollama uses compatible local models you install yourself. Local planner works without an account or model and uses fixed planning rules.
 
 5. Choose which feed categories to prioritize and add an entry or a copy of a note. Add tasks and events using New. Add notes or import a calendar in Connections. Try “Find time to focus” in AI chat. Check the context before sending anything to a provider. Review suggested changes before applying them.
+
+Calendar and email
+Open Connections, or use Your data during setup. On a Mac choose Connect Apple Calendar, then Show calendars. Pick a calendar and select events in the next 30 days. For email, select up to 25 messages in Apple Mail, then choose Connect Apple Mail and Preview selected messages in Headquarters. Save chosen messages as notes. You can add Google or Outlook accounts in the Apple apps using Add Account. For file imports choose a calendar (.ics) or email message (.eml). Check the preview before saving. Changes do not sync automatically.
 
 6. To reschedule an existing task, choose it under Add context in AI chat and use the full title. For example, “Move Water the basil to Friday at 2 PM”. Check both the current and proposed time. To finish it later, ask “Mark Water the basil as done”. You can also choose Calendar → Export to take your events to another app.
 

@@ -27,11 +27,18 @@ launchers/Start Headquarters.command
 launchers/Start Headquarters.sh
 mac/README.md
 mac/bundle.py
+mac/calendar.h
 mac/cross.py
 mac/dev.py
 mac/icon.mjs
+mac/mail.h
 mac/main.m
+mac/native.h
 mac/platform.h
+mac/public.pem
+mac/sign.mjs
+mac/update.h
+mac/update.mjs
 package-lock.json
 package.json
 playwright.config.ts
@@ -56,6 +63,7 @@ scripts/live-local.mjs
 scripts/release-files.txt
 scripts/release.py
 src/App.tsx
+src/AppUpdates.tsx
 src/BackupDialog.tsx
 src/Brief.tsx
 src/DataTools.tsx
@@ -63,6 +71,7 @@ src/Install.tsx
 src/LinkedFiles.tsx
 src/Search.tsx
 src/Setup.tsx
+src/SourceDialog.tsx
 src/assistant/ChatPage.tsx
 src/assistant/Connections.tsx
 src/assistant/Pickers.tsx
@@ -83,6 +92,7 @@ src/calendarImport.ts
 src/calendarRecurrence.ts
 src/calendarTime.ts
 src/desktop.ts
+src/emailFile.ts
 src/feed/Attention.tsx
 src/feed/Feed.tsx
 src/feed/FeedPreferences.tsx
@@ -97,6 +107,7 @@ src/fileLinks/components.tsx
 src/fileLinks/links.css
 src/fileLinks/model.ts
 src/fileLinks/storage.ts
+src/importSources.ts
 src/imports.ts
 src/main.tsx
 src/persistence.ts
@@ -119,6 +130,7 @@ src/recordConflict.tsx
 src/sample.ts
 src/searchKey.ts
 src/setup.css
+src/sourceDialog.css
 src/store.tsx
 src/style.css
 src/textSlice.ts
@@ -150,13 +162,19 @@ tests/calendar-recurrence.test.ts
 tests/chat-recovery.spec.ts
 tests/data.test.ts
 tests/download.smoke.mjs
+tests/emailFile.test.ts
 tests/feed.spec.ts
 tests/feed.test.ts
+tests/import-sources.spec.ts
+tests/importSources.test.ts
 tests/install.spec.ts
 tests/large-plan.spec.ts
 tests/large-plan.test.ts
 tests/links.spec.ts
 tests/links.test.ts
+tests/mac-import.spec.ts
+tests/mac-update.spec.ts
+tests/macUpdate.test.ts
 tests/offline.spec.ts
 tests/onboarding.spec.ts
 tests/plan-recovery.spec.ts

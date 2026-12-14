@@ -1,3 +1,5 @@
+import { emailFile } from './emailFile'
+import { messageNote } from './importSources'
 import { textSlice } from './textSlice'
 import type { Data, Note } from './types'
 import { uid } from './utils'
@@ -33,6 +35,7 @@ export async function readFile(file: File): Promise<FileImport | Encrypted> {
   if (file.size > (ext === 'json' ? maxEnvelopeBytes : 4_000_000))
     throw new Error('This file exceeds the import limit.')
   const bytes = await file.arrayBuffer()
+  if (ext === 'eml') return { kind: 'note', note: await messageNote(emailFile(bytes)) }
   let raw: string
   try {
     raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes)

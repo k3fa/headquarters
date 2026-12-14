@@ -1,3 +1,5 @@
+import { AppUpdates } from './AppUpdates'
+import { SourceConnections, SourceDialog } from './SourceDialog'
 import { textSlice } from './textSlice'
 import { useLinkedFiles } from './LinkedFiles'
 import { searchKey } from './searchKey'
@@ -47,6 +49,7 @@ export function DataConnections({ setup = false }: { setup?: boolean } = {}) {
           </p>
         </>
       )}
+      {setup && <SourceConnections setup />}
       <div className="panel data-rows">
         <button onClick={() => open({ kind: 'note' })}>
           <NotebookPen />
@@ -60,7 +63,7 @@ export function DataConnections({ setup = false }: { setup?: boolean } = {}) {
           <FileUp />
           <span>
             <b>Import file</b>
-            <small>Calendar, Markdown, text or CSV</small>
+            <small>Calendar, email, Markdown, text or CSV</small>
           </span>
           <ChevronRight />
         </button>
@@ -154,8 +157,16 @@ function useReplacementReview() {
 }
 
 export function ImportDialog() {
-  const { modal, data, go, close, update, toast } = useHQ()
-  const restore = modal?.id === 'restore'
+  const { modal } = useHQ()
+  if (modal?.id === 'mac-calendar' || modal?.id === 'mac-mail')
+    return <SourceDialog key={modal.id} mail={modal.id === 'mac-mail'} />
+  return <FileImportDialog key={modal?.id} mode={modal?.id} />
+}
+function FileImportDialog({ mode }: { mode?: string }) {
+  const { data, go, close, update, toast, guardedUpdate } = useHQ()
+  const restore = mode === 'restore'
+  const calendar = mode === 'ics'
+  const email = mode === 'eml'
   const { resetChat } = useAssistant()
   const { setBriefDraft, clearPrompt } = useHQ()
   const review = useReplacementReview()
@@ -187,6 +198,8 @@ export function ImportDialog() {
     setPending(true)
     setConfirm(false)
     try {
+      if (calendar && !/\.ics$/i.test(file.name)) throw new Error('Choose an .ics calendar file.')
+      if (email && !/\.eml$/i.test(file.name)) throw new Error('Choose an .eml email file.')
       const result = await readFile(file)
       if (number !== revision.current) return
       if (result.kind === 'encrypted') {
@@ -204,7 +217,10 @@ export function ImportDialog() {
   const fileRevision = revision.current
   const isBackup = selected?.kind === 'backup'
   const newEvents = selected?.kind === 'calendar' ? uniqueEvents(data.events, selected.result.events) : []
-  const duplicate = selected?.kind === 'note' && data.notes.some((n) => n.text === selected.note.text)
+  const mailNote = selected?.kind === 'note' && selected.note.id.startsWith('mail.')
+  const duplicate =
+    selected?.kind === 'note' &&
+    data.notes.some((n) => n.id === selected.note.id || n.text === selected.note.text)
   const canSave =
     selected &&
     (isBackup ? confirm && !review.stale : selected.kind === 'calendar' ? newEvents.length > 0 : !duplicate)
@@ -251,13 +267,32 @@ export function ImportDialog() {
         ),
       )
     } else {
-      update(
-        (d) => {
-          d.notes.unshift(selected.note)
-        },
-        'Imported ' + selected.note.title,
-        'notes',
-      )
+      if (mailNote) {
+        setRestoring(true)
+        setError('')
+        const success = await guardedUpdate(
+          (d) => {
+            if (d.notes.some((n) => n.id === selected.note.id || n.text === selected.note.text)) return false
+            d.notes.unshift(selected.note)
+            return true
+          },
+          'Saved 1 note',
+          'notes',
+        )
+        setRestoring(false)
+        if (!success) {
+          setError('Couldn’t save this copy. Check your workspace and available storage, then try again.')
+          return
+        }
+      } else {
+        update(
+          (d) => {
+            d.notes.unshift(selected.note)
+          },
+          'Imported ' + selected.note.title,
+          'notes',
+        )
+      }
       if (data.setupStep) close()
       else go('notes')
       toast('File saved as a note')
@@ -265,7 +300,9 @@ export function ImportDialog() {
   }
   return (
     <Dialog
-      title={restore ? 'Restore backup' : 'Import file'}
+      title={
+        restore ? 'Restore backup' : calendar ? 'Import calendar' : email ? 'Import email' : 'Import file'
+      }
       onClose={() => {
         if (!restoring) close()
       }}
@@ -274,7 +311,9 @@ export function ImportDialog() {
         ref={input}
         hidden
         type="file"
-        accept={restore ? '.json' : '.md,.markdown,.csv,.txt,.ics,.json'}
+        accept={
+          restore ? '.json' : calendar ? '.ics' : email ? '.eml' : '.md,.markdown,.csv,.txt,.ics,.eml,.json'
+        }
         onChange={(e) => {
           read(e.target.files?.[0])
           e.target.value = ''
@@ -302,7 +341,11 @@ export function ImportDialog() {
             ? 'Choose another file'
             : restore
               ? 'Encrypted or plain Headquarters JSON'
-              : 'ICS up to 4 MB · Headquarters JSON · TXT, MD and CSV up to 100,000 characters'}
+              : calendar
+                ? 'Calendar file (.ics) up to 4 MB'
+                : email
+                  ? 'Email file (.eml) up to 4 MB'
+                  : 'ICS and EML up to 4 MB · Headquarters JSON · TXT, MD and CSV up to 100,000 characters'}
         </span>
       </button>
       <div className="hq-review" aria-live="polite">
@@ -328,7 +371,11 @@ export function ImportDialog() {
           <p>
             {restore
               ? 'You can review the backup before replacing anything.'
-              : 'Calendar imports are snapshots. Text and CSV files become searchable notes. Imported copies stay on this device.'}
+              : calendar
+                ? 'Preview events before adding them to Calendar. Changes won’t sync.'
+                : email
+                  ? 'Save a message as a note. Attachments are left out.'
+                  : 'Calendar imports are snapshots. Email, text and CSV files become searchable notes. Attachments are left out. Imported copies stay on this device.'}
           </p>
         )}
         {selected?.kind === 'calendar' && (
@@ -358,7 +405,7 @@ export function ImportDialog() {
           <>
             <b>{selected.note.title}</b>
             <p>{duplicate ? 'This note is already in your workspace.' : 'Save as a note'}</p>
-            <pre>{textSlice(selected.note.text, 0, 2000)}</pre>
+            <pre>{mailNote ? selected.note.text : textSlice(selected.note.text, 0, 2000)}</pre>
           </>
         )}
         {selected?.kind === 'backup' && (
@@ -396,7 +443,9 @@ export function ImportDialog() {
             onClick={save}
           >
             {restoring
-              ? 'Restoring…'
+              ? mailNote
+                ? 'Saving…'
+                : 'Restoring…'
               : isBackup
                 ? 'Restore backup'
                 : selected?.kind === 'note'
@@ -730,7 +779,7 @@ export function Settings() {
             ))}
           </div>
         </section>
-        {!isMacApp() && <Install />}
+        {isMacApp() ? <AppUpdates editing={!!editing} /> : <Install />}
         <section className="panel">
           <h2>Data and backup</h2>
           <p>{inventory(data)}</p>

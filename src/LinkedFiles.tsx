@@ -36,6 +36,7 @@ async function prepare(data: Data, handle: ReadHandle, previous?: LinkedFile): P
     ? await withLinkedHandle(previous, (current) => current.getFile())
     : await handle.getFile()
   if (/\.json$/i.test(file.name)) throw new Error('Use Restore backup for JSON workspace backups.')
+  if (/\.eml$/i.test(file.name)) throw new Error('Use Import email to save a copy of a message.')
   const source = await readFile(file)
   if (source.kind === 'backup' || source.kind === 'encrypted')
     throw new Error('Choose a calendar, Markdown, text or CSV file.')

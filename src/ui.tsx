@@ -7,17 +7,20 @@ export function Dialog({
   children,
   onClose,
   wide = false,
+  blocking = false,
 }: {
   title: string
   children: ReactNode
   onClose: () => void
   wide?: boolean
+  blocking?: boolean
 }) {
   const id = useId()
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
+    if (blocking) dialog.querySelector<HTMLElement>('h2')?.focus()
     dialog
       .querySelector<HTMLElement>(
         '[autofocus],input:not([type=hidden]):not([type=file]):not([type=checkbox]),textarea',
@@ -29,16 +32,17 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={id}
+      data-blocking={blocking || undefined}
       className={'hq-dialog' + (wide ? ' wide' : '')}
       onCancel={(e) => {
         // React portals bubble through their logical parents. Escape must
         // close only the top native dialog, leaving any underlying review open.
         e.stopPropagation()
         e.preventDefault()
-        onClose()
+        if (!blocking) onClose()
       }}
       onClick={(e) => {
-        if (e.target === ref.current) {
+        if (!blocking && e.target === ref.current) {
           const r = ref.current.getBoundingClientRect()
           if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
             onClose()
@@ -46,10 +50,14 @@ export function Dialog({
       }}
     >
       <div className="dialog-head">
-        <h2 id={id}>{title}</h2>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-          <X size={20} />
-        </button>
+        <h2 id={id} tabIndex={blocking ? -1 : undefined}>
+          {title}
+        </h2>
+        {!blocking && (
+          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+            <X size={20} />
+          </button>
+        )}
       </div>
       <div className="dialog-body">{children}</div>
     </dialog>,

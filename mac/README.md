@@ -4,9 +4,27 @@ The executable is an Objective-C AppKit host for a persistent WKWebView. It laun
 
 Only the AppKit window receives the random launch ticket and its short-lived session cookie. The app opens external provider approval in the system browser. The original window must finish the flow using the separate binding or PKCE verifier. No password form or cloud Headquarters account is required. Browser, Mac and development workspaces are independent.
 
+## Calendar and email permissions
+
+The optional import bridge accepts only three fixed requests from the active main document. The Calendar picker requests EventKit read access on demand. Modern macOS requires the full access grant for reads. The app lists calendar titles and sources, then reads upcoming events only from the selected calendar. A fixed AppleScript asks Apple Mail for the current selection only. No account tokens, remote mailbox clients, writes or user-supplied scripts are involved.
+
+On a test Mac, use a disposable local calendar and synthetic messages. Check the Calendars and Automation prompts separately. Deny each grant, check that a file import still works, then grant access and retry. Verify the correct account, calendar, all-day and repeated events, selection limits, partial imports and duplicate handling. Revoke access in System Settings and confirm the next read fails safely. Clearing permissions does not remove saved records. Test the previous signed app upgrade with a backup first. Ad hoc signatures may require permissions again after an upgrade.
+
+## Mac updates
+
+Settings reads the installed version and processor from the native host. View releases opens the private GitHub releases page in the system browser. The host accepts no URL, script, key or local file path from the web view. The native file picker lets the user choose a ZIP. Verification and installation occur locally with the bundled runtime. A signed newer version for the same architecture, an explicit AppKit confirmation and a second verification of the same bytes are required.
+
+The updater checks archive paths, executable architecture, bundle identity and code signatures before asking the original process to exit. It retains the previous app in a private .Headquarters-* directory beside the installation for recovery. If replacement or opening fails, it attempts to restore and reopen the previous version. Gatekeeper and quarantine remain in force. A successful open request does not prove the new process completed startup. Keep an independent backup. Test upgrades, cancellation, App Management permissions, locked files, rollback and Gatekeeper on a real Mac before wider use.
+
+### Preparing release ZIPs
+
+Only the public Ed25519 verification key is in mac/public.pem. The release signing key must stay outside the checkout and build artifacts. For an authorized release build set HQ_UPDATE_KEY to the path of the private PEM file, readable only by the release operator. Set HQ_RELEASES_URL to the private GitHub releases page without credentials, query strings or fragments. Run the platform builder described below. Only the release URL and public key are distributed. Builds without the private key can be used for development but cannot be installed through the updater.
+
+The signed ZIP comment binds the release version, CPU and SHA-256 digest of the original ZIP. Recreating or changing the ZIP invalidates the signature. Retain the original file. Future releases must use the same signing identity and a greater three-part version. Changing the verification key without an authenticated migration requires a new manual installation. This signature verifies a release within Headquarters and is separate from Apple notarization.
+
 ## Native development
 
-On macOS 13.5 or later, install Xcode Command Line Tools, Node.js 24 with npm, and Python 3.10 or newer. Run `./script/build_and_run.sh` or the Codex **Run** action. The script builds the renderer, compiles the host against the installed SDK, stages a local ad hoc app under `.mac-build` and launches it with Launch Services. The optional `--verify` flag checks the process and child listener. The `--debug`, `--logs` and `--telemetry` flags attach local developer tools. No remote telemetry is collected.
+On macOS 13.5 or later, install Xcode 15 or later with Command Line Tools, Node.js 24 with npm, and Python 3.10 or newer. Run `./script/build_and_run.sh` or the Codex **Run** action. The script builds the renderer, compiles the host against the installed SDK, stages a local ad hoc app under `.mac-build` and launches it with Launch Services. The optional `--verify` flag checks the process and child listener. The `--debug`, `--logs` and `--telemetry` flags attach local developer tools. No remote telemetry is collected.
 
 ## Release build
 

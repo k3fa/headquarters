@@ -1,3 +1,4 @@
+import { importRoute } from '../importSources'
 import { Download, FileUp, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useHQ } from '../store'
@@ -172,7 +173,7 @@ export function Calendar() {
           className="btn planning-transfer"
           aria-label="Import calendar"
           title="Import calendar"
-          onClick={() => open({ kind: 'import' })}
+          onClick={() => open({ kind: 'import', id: importRoute('calendar') })}
         >
           <FileUp size={16} aria-hidden="true" />
           <span>Import</span>
