@@ -116,6 +116,9 @@ export type Chat = {
 export type Data = {
   version: 1
   sample: boolean
+  setupStep?: 'profile' | 'provider' | 'data' | 'feed'
+  setupReview?: true
+  feedPreferences?: Post['category'][]
   profile: Profile
   theme: 'system' | 'light' | 'dark'
   tasks: Task[]

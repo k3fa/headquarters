@@ -1,22 +1,31 @@
 # Headquarters
 
-**[Download Headquarters for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.2.5)** · Private beta
+A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
-Choose your device in the download table. GitHub’s green **Code** button downloads the source for developers. On a Mac, check **Apple menu → About This Mac** for Apple silicon or Intel. The bundled runtime needs macOS 13.5 or later. The launchers are unsigned, and native Mac and Windows startup and live AI sign-in still need testing.
+## Get started on Mac
 
-Headquarters is a local-first daily workspace for one person. It combines a planner, an editable brief and a chat that proposes changes for review. It comes with fictional sample records so the first launch works offline. Use **Settings → Start fresh** before entering personal data.
+1. Open **Apple menu → About This Mac**. Choose the Apple silicon ZIP for an M-series chip or Intel ZIP for an Intel processor. Both require macOS 13.5 or later.
+2. Compare the ZIP with the SHA-256 checksum supplied with the release. Extract it in Finder, drag **Headquarters.app** to **Applications** and open it. The Mac app contains its own WebKit window and starts its local companion automatically. No Terminal window or separate Node.js installation is needed.
+3. This private test build has an ad hoc signature. It has no Apple Developer ID signature or notarization. Gatekeeper may block it. Respect security warnings and use the browser version if necessary.
+4. Close the window with Command-W. Click Headquarters in the Dock to reopen it. **Command-Q** quits the app and stops its companion. If port 4317 is busy, close the previous local Headquarters launcher before opening the app.
 
-## Get started
+**Moving from the browser or an earlier version?** The native Mac app has its own storage. In the old version use **Settings → Export backup** first. Choose **Restore backup** on the first setup screen, or restore from Settings later. Keep the original copy until you have checked the result. Reconnect providers and file permissions separately. The Mac app imports copies of files. Persistent file links require a supported browser.
 
-For an extracted release, read [START HERE.txt](START%20HERE.txt). The Mac, Windows and Linux platform packages include Node.js. The smaller portable ZIP needs a trusted installation of Node.js 22.18 or newer. There is no npm install step to run a release.
+## Other downloads
 
-Run the launcher for your platform. It opens [Headquarters on your computer](http://127.0.0.1:4317). Keep the terminal window open. All application code and art live in the package. You can also install the web app through a supporting browser. To use ChatGPT plan access or Ollama, use the local companion.
+For Windows, Linux or the portable edition, read [START HERE.txt](START%20HERE.txt). The platform packages include Node.js. The portable ZIP requires a trusted installation of Node.js 22.18 or newer. The browser edition opens at [Headquarters on your computer](http://127.0.0.1:4317). Keep that launcher running for local provider access.
 
-The desktop launchers check for a compatible Node.js version and compare the extracted app and companion files with the hashes in `release.json`. If they report incomplete or mixed files, extract the entire download into a new folder. Always compare the ZIP against the checksum from your download source before opening it. The hashes inside the ZIP help detect extraction problems, but they cannot authenticate its publisher.
+The portable launchers check for a compatible Node.js version and check the app and companion files against `release.json`. For incomplete or mixed files, extract the entire download into a new folder. The hashes inside the ZIP detect extraction problems but cannot authenticate its publisher.
+
+## First launch
+
+Start with an empty workspace. Give it an optional display name, connect your own provider or stay with the offline local planner, and import an ICS calendar, notes or files. Your setup progress is saved on this device. **Skip setup** opens your brief and **Settings → Review setup** lets you revisit these choices. Saved workspaces continue to open normally.
+
+Choose categories to prioritize in **For you** and the brief. Add your first entry or copy a selected note. The feed comes from your entries. Choosing interests does not subscribe you to external publishers. **Latest** and **Saved** keep their existing order.
 
 ## A first day
 
-1. Explore the sample or clear it in Settings. Add an event, a priority and a project under **New**. Mark tasks done from the brief. Use the date controls to move through the calendar.
+1. The fictional sample is optional in Settings and replaces the current workspace after confirmation. Add an event, a priority and a project under **New**. Mark tasks done from the brief. Use the date controls to move through the calendar.
 2. Open **Connections**. Add a note, import a text file, or import an ICS calendar. Review the count and skipped items before saving. A linked file is checked only when you explicitly refresh it on a compatible device.
 3. Use the local planner to ask “What needs attention?” or “Find time to focus”. Try “Add a task to draft the agenda tomorrow” and approve the proposal only if it looks right.
 4. For an AI model, select **Connections** and choose a provider. After sign-in, open **AI chat** and use the paperclip to select and inspect the information to include. The brief composer opens a draft without sending it.
@@ -62,7 +71,7 @@ An existing subscription to another product does not automatically cover API usa
 
 ## Scope and privacy
 
-- Records are stored in this browser profile and origin in plain text. Use on a trusted device. Web, local and other devices have independent data. Export a private JSON backup before removing browser data, switching installations or replacing a workspace.
+- Records are stored in this browser profile or Mac app in plain text. Use on a trusted device. Web, local and other devices have independent data. Export a private JSON backup before removing browser data, switching installations or replacing a workspace.
 - Clearing a sample also removes edits. Restore replaces the workspace. Both require confirmation. Exported backups contain records and conversations, excluding provider credentials and file handles.
 - Daily priorities, conflicts, milestones, reading order and recent changes derive from local records. The app has no background access to mail, workspaces, bank accounts, shared drives or live calendars. Reading a file does not enable future access unless you explicitly link it.
 - Text, Markdown and CSV import as searchable notes. Calendar imports expand repeating events from 14 days back through 180 days ahead, with a limit of 500 events per file. Very frequent repeats, unsupported zones and invalid entries may be skipped. Review the preview before saving.
@@ -92,7 +101,7 @@ In another terminal, run `npm run e2e` with Chromium installed. Set HQ_BROWSER i
 
 ## Rebuilding the downloads
 
-To reproduce the 0.2.5 downloads, start from the [v0.2.5 source tag](https://github.com/k3fa/headquarters/tree/v0.2.5). This branch includes updated installation notes. The ZIPs include the README from the tag.
+On a Mac with Xcode Command Line Tools, Node.js 24 and Python 3.10+, use the repository’s **Run** action or `./script/build_and_run.sh --verify` to build and launch a separate development copy. Its bundle identifier keeps the development workspace separate. For distribution and verification details see [Mac build notes](mac/README.md).
 
 Run `npm ci` with the supplied lockfile, then run the following commands with Node.js 24 LTS, npm and Python 3.10 or later. The release checks also need Chromium.
 
@@ -105,7 +114,7 @@ The first command stages a fresh build, verifies its assets and creates `dist/He
 
 The package includes the source paths reviewed in `scripts/release-files.txt`. Keep this sorted list up to date when adding, moving or removing source files. The review test compares the list against the Git index in a checkout. Unlisted source files stay out of the ZIP. Unexpected files in public or the built app stop packaging. Run builds from a clean checkout without private data or local environment overrides. Run the launcher from a freshly extracted ZIP after modifying and rebuilding the app.
 
-To generate all five editions, use `python3 scripts/release.py --runtimes /path/to/runtimes --out /path/to/downloads` after `npm run package`. The script expects extracted darwin-arm64, darwin-x64 and linux-x64 folders with the official node-v24.24.0- prefix, plus a win-x64 directory containing node.exe and LICENSE. Verify the distributions against the official [Node.js checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt). The packaging script also checks the exact executables and licenses. Update their pinned SHA-256 hashes together with the Node version.
+With the Mac tooling described in the build notes, generate all five editions using `python3 scripts/release.py --runtimes /path/to/runtimes --out /path/to/downloads` after `npm run package`. The script expects extracted darwin-arm64, darwin-x64 and linux-x64 folders with the official node-v24.24.0- prefix, plus a win-x64 directory containing node.exe and LICENSE. Verify the distributions against the official [Node.js checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt). The packaging script also checks the exact executables and licenses. Update their pinned SHA-256 hashes together with the Node version.
 
 To compare repeated releases, use the same lockfile, Node, Python, zlib and runtime files. Compare the SHA-256 checksums in each output directory. Archive ordering, timestamps and executable flags are fixed. Different tool or compression versions can still change the bytes.
 

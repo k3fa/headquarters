@@ -6,3 +6,6 @@ dist/
 *.zip
 coverage/
 test-results/
+
+.mac-build/
+__pycache__/

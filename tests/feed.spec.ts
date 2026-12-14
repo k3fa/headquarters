@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
-import { empty } from '../src/sample'
+import { empty, sample } from '../src/sample'
+import { sampleState } from './sampleWorkspace'
 import type { Data, Post } from '../src/types'
 
 const day = '2026-03-09'
@@ -141,7 +142,115 @@ test('Local entries support safe sources, editing, hiding, undo, restore and con
   await main.getByRole('button', { name: 'Delete entry' }).click()
   await dialog.getByRole('button', { name: 'Delete entry' }).click()
   await page.reload()
-  await expect(main).toContainText('Your feed is empty')
+  await expect(main).toContainText('Save links and updates here. You choose what goes into your feed.')
+})
+
+test('Feed stages preferred categories, applies them to the brief and keeps Latest chronological', async ({
+  page,
+}) => {
+  const data = empty()
+  data.posts = [
+    entry('recent'),
+    entry('favorite', { category: 'Interests', created: day + 'T09:00:00Z' }),
+    entry('hidden', { category: 'Interests', hidden: true }),
+  ]
+  await openWorkspace(page, 'feed', data)
+  const customize = page.getByRole('button', { name: 'Customize' })
+  const dialog = page.getByRole('dialog', { name: 'Customize feed' })
+  const interests = dialog.getByRole('checkbox', { name: 'Interests' })
+  const first = page.locator('article').first()
+  await expect(first).toContainText('Entry recent')
+  await customize.click()
+  await interests.check()
+  await expect(first).toContainText('Entry recent')
+  await page.keyboard.press('Escape')
+  await expect(customize).toBeFocused()
+  await customize.click()
+  await expect(interests).not.toBeChecked()
+  await interests.press('Space')
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(first).toContainText('Entry favorite')
+  await page.reload()
+  await expect(first).toContainText('Entry favorite')
+  await page.getByRole('button', { name: 'Add entry' }).click()
+  const editor = page.getByRole('dialog', { name: 'Add entry' })
+  await expect(editor.getByLabel('Category')).toHaveValue('Interests')
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Latest' }).click()
+  await expect(first).toContainText('Entry recent')
+  await page.goto('/#/brief')
+  const feed = page.getByRole('region', { name: 'From your feed' })
+  await expect(feed.locator('.feed-row').first()).toContainText('Entry favorite')
+  await expect(feed).not.toContainText('Entry hidden')
+})
+
+test('Customize feed protects a stale selection and reloads the saved choices on narrow screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 })
+  await openWorkspace(page, 'feed', empty())
+  const other = await page.context().newPage()
+  await openWorkspace(other, 'feed')
+  const dialog = page.getByRole('dialog', { name: 'Customize feed' })
+  for (const tab of [page, other]) await tab.getByRole('button', { name: 'Customize' }).click()
+  await dialog.getByRole('checkbox', { name: 'Interests' }).check()
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await other.getByRole('checkbox', { name: 'Projects' }).check()
+  await other.getByRole('button', { name: 'Save changes' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Feed preferences changed elsewhere')
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Load latest' }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Projects' })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: 'Interests' })).not.toBeChecked()
+  await dialog.getByRole('checkbox', { name: 'Projects' }).uncheck()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Projects' })).toBeChecked()
+})
+
+test('Setup copies only explicitly chosen notes into the feed and keeps their originals', async ({
+  page,
+}) => {
+  const data = empty()
+  data.setupStep = 'feed'
+  data.notes = Array.from({ length: 51 }, (_, i) => ({
+    id: 'note' + i,
+    title: i === 50 ? 'Café 集合' : 'Note ' + i,
+    text: 'Private discussion ' + i,
+    source: 'Synthetic.txt',
+    updated: now,
+  }))
+  data.posts = [entry('hidden', { title: 'Note 0', body: data.notes[0].text, hidden: true })]
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openWorkspace(page, 'brief', data)
+  const add = page.getByRole('button', { name: 'Add from notes' })
+  await add.click()
+  const dialog = page.getByRole('dialog', { name: 'Add from notes' })
+  await expect(dialog.getByRole('button', { name: 'Added Note 0' })).toBeDisabled()
+  await expect(dialog).not.toContainText('Café 集合')
+  await dialog.getByRole('button', { name: 'Show more' }).click()
+  await expect(dialog).toContainText('Café 集合')
+  await dialog.getByLabel('Search notes').fill('cafe\u0301')
+  await expect(dialog.locator('.hq-note')).toHaveCount(1)
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+  await dialog.getByRole('button', { name: /Add to feed/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Added Café 集合' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(add).toBeFocused()
+  await page.reload()
+  await expect(page.getByText('1 entry in your feed.')).toBeVisible()
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('headquarters.workspace.v1')!) as Data,
+  )
+  expect(saved.notes).toEqual(data.notes)
+  expect(saved.posts).toHaveLength(2)
+  expect(saved.posts[0]).toMatchObject({
+    title: 'Café 集合',
+    body: 'Private discussion 50',
+    category: 'Personal',
+    source: 'Notes',
+  })
+  expect(saved.posts[1]).toEqual(data.posts[0])
 })
 
 test('Comment drafts stay local and submitted comments can be edited, deleted and restored', async ({
@@ -290,7 +399,7 @@ test('At 320px preview timestamps remain readable and desktop actions align with
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 750 })
-  await openWorkspace(page, 'brief')
+  await openWorkspace(page, 'brief', sample(new Date(now)))
   const feed = page.getByRole('region', { name: 'From your feed' })
   await expect(feed.locator('time')).toHaveCount(3)
   await page.evaluate(async () => {
@@ -312,7 +421,7 @@ test('At 320px preview timestamps remain readable and desktop actions align with
   expect(Math.abs(add!.x + add!.width - (firstRow!.x + firstRow!.width))).toBeLessThan(2)
 })
 
-test('Feed, attention and history have no serious accessibility violations', async ({ page }) => {
+test('Feed, attention and history have no serious accessibility violations', async ({ page, baseURL }) => {
   test.setTimeout(60000)
   async function scan(selector: string) {
     const { violations } = await new AxeBuilder({ page }).include(selector).analyze()
@@ -322,11 +431,16 @@ test('Feed, attention and history have no serious accessibility violations', asy
       page.url(),
     ).toEqual([])
   }
+  await page.context().setStorageState(sampleState(baseURL))
   for (const route of ['attention', 'history', 'updates', 'feed/critique', 'feed']) {
     await page.goto('/#/' + route)
     await expect(page.locator('main.view-' + route.split('/')[0] + ' h1')).toBeVisible()
     await scan('main')
   }
+  await page.getByRole('button', { name: 'Customize' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await scan('dialog[open]')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Add entry' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await scan('dialog[open]')

@@ -3,11 +3,13 @@ import { test } from 'node:test'
 import type { Activity, HQEvent, Post, Project, Task } from '../src/types'
 import {
   activitiesForView,
+  alreadyInFeed,
   attentionItems,
   byDay,
   defaultFilter,
   feedFilterFromTarget,
   feedFilterTarget,
+  feedPostFromNote,
   postsForView,
   recentUpdates,
 } from '../src/feed/model'
@@ -41,6 +43,76 @@ test('Feed separates hidden, saved, unread, and recent entries without mutating 
   assert.deepEqual(ids(postsForView(posts, { ...defaultFilter, tab: 'Saved' })), ['read', 'new'])
   assert.deepEqual(ids(postsForView(posts, { ...defaultFilter, hidden: true })), ['hidden'])
   assert.deepEqual(ids(posts), ['read', 'hidden', 'old', 'new'])
+})
+
+test('Feed preferences elevate chosen categories within each read group without hiding other posts', () => {
+  const posts = [
+    post('recent'),
+    post('favorite-read', { category: 'Projects', read: true, created: today + 'T06:00:00Z' }),
+    post('other-read', { read: true }),
+    post('first', { category: 'Interests', created: today + 'T09:30:00Z' }),
+    post('older', { category: 'Projects', created: today + 'T09:00:00Z' }),
+    post('hidden', { category: 'Projects', hidden: true }),
+  ]
+  const preferred = ['Projects', 'Interests'] as const
+  assert.deepEqual(ids(postsForView(posts, defaultFilter, '', preferred)), [
+    'first',
+    'older',
+    'recent',
+    'favorite-read',
+    'other-read',
+  ])
+  assert.deepEqual(ids(postsForView(posts, defaultFilter, '', [])), ids(postsForView(posts)))
+  assert.deepEqual(ids(posts), ['recent', 'favorite-read', 'other-read', 'first', 'older', 'hidden'])
+})
+
+test('Customizing For you preserves latest, saved, hidden, search and source filters', () => {
+  const posts = [
+    post('recent', { saved: true }),
+    post('older', { saved: true, category: 'Interests', created: today + 'T09:30:00Z' }),
+    post('hidden', { hidden: true }),
+    post('hidden-favorite', { hidden: true, category: 'Interests', created: today + 'T09:00:00Z' }),
+    post('elsewhere', { source: 'Elsewhere', category: 'Interests' }),
+  ]
+  const preferred = ['Interests'] as const
+  for (const tab of ['Latest', 'Saved'] as const) {
+    const filter = { ...defaultFilter, tab }
+    assert.deepEqual(ids(postsForView(posts, filter, '', preferred)), ids(postsForView(posts, filter)))
+  }
+  assert.deepEqual(ids(postsForView(posts, { ...defaultFilter, hidden: true }, '', preferred)), [
+    'hidden',
+    'hidden-favorite',
+  ])
+  assert.deepEqual(ids(postsForView(posts, { ...defaultFilter, source: 'Journal' }, '', preferred)), [
+    'older',
+    'recent',
+  ])
+  assert.deepEqual(ids(postsForView(posts, defaultFilter, 'recent', preferred)), ['recent'])
+  assert.deepEqual(ids(postsForView(posts, { ...defaultFilter, category: 'Personal' }, '', preferred)), [
+    'recent',
+  ])
+})
+
+test('Feed copies only the chosen note fields and detects exact duplicates, including hidden entries', () => {
+  const note = {
+    title: 'Café',
+    text: '興味',
+    updated: today + 'T06:00:00Z',
+    source: 'Private filename.txt',
+    id: 'not-the-post-id',
+  }
+  const copy = feedPostFromNote(note)
+  assert.equal(copy.title, note.title)
+  assert.equal(copy.body, note.text)
+  assert.equal(copy.source, 'Notes')
+  assert.equal(copy.category, 'Personal')
+  assert.equal(copy.url, '')
+  assert.equal(copy.hidden, false)
+  assert.doesNotMatch(JSON.stringify(copy), /Private filename|not-the-post-id/)
+  const copied = alreadyInFeed([{ ...copy, hidden: true }, post('other', { title: note.title })])
+  assert.equal(copied(note), true)
+  assert.equal(copied({ ...note, text: 'A new revision' }), false)
+  assert.equal(copied({ ...note, title: 'A different note' }), false)
 })
 
 test('Feed searches source, text and private comments within category and source filters', () => {

@@ -39,7 +39,9 @@ test('Settings and the download dialog deliver the exact verified portable ZIP',
       ? route.continue()
       : route.abort(),
   )
-  await page.goto(origin + '/#/settings')
+  await page.goto(origin)
+  await page.getByRole('button', { name: 'Skip setup', exact: true }).click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const checksums = await page.evaluate(async () => (await fetch('/SHA256SUMS.txt')).text())
   const packageInfo = JSON.parse(await readFile(new URL('../package.json', import.meta.url)))
   for (const container of ['main', 'dialog']) {

@@ -124,6 +124,9 @@ function validateMessages(messages) {
 }
 
 const fields = {
+  'desktop/start': ['provider', 'state', 'challenge'],
+  'desktop/poll': ['id'],
+  'desktop/cancel': ['id'],
   status: ['ollamaTicket'],
   'ollama/connect': ['previousTicket'],
   'ollama/ask': ['ticket', 'model', 'messages'],
@@ -135,11 +138,15 @@ const fields = {
   models: ['accountId'],
   ask: ['accountId', 'model', 'messages'],
 }
-async function api(req, res, route, origin, accounts, ollama) {
+async function api(req, res, route, origin, accounts, ollama, desktop) {
   validateOrigin(req, origin)
   if (!Object.hasOwn(fields, route)) throw missing()
   const body = await parseBody(req)
   if (Object.keys(body).some((key) => !fields[route].includes(key))) throw invalid()
+  if (route.startsWith('desktop/')) {
+    if (!desktop) throw missing()
+    return desktop.api(route, body)
+  }
   if (!accounts && route !== 'status' && !route.startsWith('ollama/')) throw new Fault('unsupported', 503)
   const { accountId } = body
   if (
@@ -208,6 +215,7 @@ export async function createCompanion({
   dist = join(dirname(THIS), '..', 'dist'),
   directory = join(homedir(), '.config', 'headquarters'),
   provider,
+  desktop,
   ollama = createOllama(),
 } = {}) {
   const root = await realpath(dist)
@@ -229,9 +237,10 @@ export async function createCompanion({
         throw denied()
       const url = new URL(req.url, origin)
       if (url.origin !== origin || url.pathname !== req.url.split('?')[0]) throw denied()
+      if (desktop?.handle(req, res, url, accounts)) return
       if (url.pathname.startsWith(PREFIX)) {
         if (url.search) throw invalid()
-        const data = await api(req, res, url.pathname.slice(PREFIX.length), origin, accounts, ollama)
+        const data = await api(req, res, url.pathname.slice(PREFIX.length), origin, accounts, ollama, desktop)
         respond(res, 200, data)
         return
       }

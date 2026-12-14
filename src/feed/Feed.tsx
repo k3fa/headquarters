@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { MessageCircle, Plus } from 'lucide-react'
+import { MessageCircle, Plus, SlidersHorizontal } from 'lucide-react'
 import { useHQ } from '../store'
 import { Dialog, PageTitle } from '../ui'
 import type { Post } from '../types'
 import { BriefPanel, CategoryIcon, RowTitle, TextFilter, Timestamp } from './shared'
 import {
   categories,
+  defaultFilter,
   feedFilterFromTarget,
   feedFilterTarget,
   feedTabs,
@@ -13,10 +14,11 @@ import {
   type FeedFilter,
 } from './model'
 import { PostDetail, SaveButton } from './PostDetail'
+import { CustomizeFeed } from './FeedPreferences'
 
 export function FeedPanel() {
   const { data, go, open } = useHQ()
-  const posts = postsForView(data.posts)
+  const posts = postsForView(data.posts, defaultFilter, '', data.feedPreferences)
   return (
     <BriefPanel page="feed" count={posts.length}>
       {posts.slice(0, 3).map((post) => (
@@ -32,7 +34,7 @@ export function FeedPanel() {
       ))}
       {!posts.length && (
         <div className="empty">
-          <p>Your feed is empty.</p>
+          <p>Save a link or update to see it here.</p>
           <button className="feed-link" onClick={() => open({ kind: 'post' })}>
             Add an entry
           </button>
@@ -111,6 +113,7 @@ function FeedFilters({
 export function Feed() {
   const { data, go, target, open } = useHQ()
   const [query, setQuery] = useState('')
+  const [customizing, setCustomizing] = useState(false)
   const [review, setReview] = useState<Post | null>(null)
   useEffect(() => setReview(null), [target])
   const filter = feedFilterFromTarget(target, data.posts)
@@ -175,7 +178,7 @@ export function Feed() {
   const change = (patch: Partial<FeedFilter>) =>
     go('feed', feedFilterTarget({ ...filter, ...patch }, data.posts))
   const filtered = Boolean(query || target)
-  const posts = postsForView(data.posts, filter, query)
+  const posts = postsForView(data.posts, filter, query, data.feedPreferences)
   const reset = () => {
     setQuery('')
     go('feed')
@@ -183,11 +186,16 @@ export function Feed() {
   return (
     <div className="feed-page">
       <PageTitle title="Feed">
+        <button className="btn" onClick={() => setCustomizing(true)}>
+          <SlidersHorizontal size={17} />
+          Customize
+        </button>
         <button className="btn primary" onClick={() => open({ kind: 'post' })}>
           <Plus size={17} />
           Add entry
         </button>
       </PageTitle>
+      {customizing && <CustomizeFeed close={() => setCustomizing(false)} />}
       <div className="feed-reading-list" ref={list} tabIndex={-1}>
         <FeedFilters {...{ filter, change, query, setQuery }} />
         {filtered && (
@@ -242,7 +250,7 @@ export function Feed() {
                   ? 'No hidden entries.'
                   : filter.tab === 'Saved'
                     ? 'Use the bookmark on an entry to save it here.'
-                    : 'Your feed is empty.'}
+                    : 'Save links and updates here. You choose what goes into your feed.'}
             </p>
             {!filtered && (
               <button className="btn" onClick={() => open({ kind: 'post' })}>

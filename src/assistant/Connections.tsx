@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Check, Cpu, Download, ExternalLink, Monitor, RotateCw } from 'lucide-react'
 import { useHQ } from '../store'
+import { isMacApp } from '../desktop'
 import { Dialog, PageTitle } from '../ui'
 import {
   DEFAULT_OPENROUTER_MODEL,
@@ -33,7 +34,7 @@ function External({ href, children }: { href: string; children: ReactNode }) {
 }
 
 function Setup({ close, ollama }: { close: () => void; ollama?: boolean }) {
-  const { go } = useHQ()
+  const { go, data } = useHQ()
   const { status, busy, connection } = useAssistant()
   return (
     <Dialog title={ollama ? 'Set up Ollama' : 'Set up ChatGPT'} onClose={close}>
@@ -60,9 +61,13 @@ function Setup({ close, ollama }: { close: () => void; ollama?: boolean }) {
         </ol>
         <p className="muted">
           The local app has separate browser storage. To take your data with you,{' '}
-          <button className="hq-ai-link" onClick={() => go('settings')}>
-            export a backup in Settings
-          </button>{' '}
+          {data.setupStep ? (
+            'export a backup in Settings'
+          ) : (
+            <button className="hq-ai-link" onClick={() => go('settings')}>
+              export a backup in Settings
+            </button>
+          )}{' '}
           and restore it in the local app.
         </p>
         <div className="actions">
@@ -110,8 +115,8 @@ function RouterLogin({ close }: { close: () => void }) {
           OpenRouter credits. Check your key limit before authorizing.
         </p>
         <p className="muted">
-          Headquarters keeps the key in memory until you reload or close this page. Disconnecting here clears
-          it locally. Revoke access in{' '}
+          Headquarters keeps the key in memory until you reload or {isMacApp() ? 'quit' : 'close this page'}.
+          Disconnecting here clears it locally. Revoke access in{' '}
           <External href="https://openrouter.ai/settings/keys">OpenRouter keys</External>.
         </p>
         <div className="actions">
@@ -308,7 +313,7 @@ function Accounts({ close }: { close: () => void }) {
   )
 }
 
-function OllamaDialog({ close }: { close: () => void }) {
+function OllamaDialog({ close, setup }: { close: () => void; setup: boolean }) {
   const { busy, discoverOllama, status, select, setModel, models } = useAssistant()
   const { go } = useHQ()
   const [connected] = useState(status.ollama === 'ready')
@@ -339,7 +344,7 @@ function OllamaDialog({ close }: { close: () => void }) {
     setModel('ollama', choice)
     select('ollama')
     close()
-    go('chat')
+    if (!setup) go('chat')
   }
 
   return (
@@ -386,7 +391,7 @@ function OllamaDialog({ close }: { close: () => void }) {
           </button>
           {choices.length > 0 ? (
             <button className="btn primary" disabled={busy || !choice} onClick={useChoice}>
-              Use in chat
+              {setup ? 'Select model' : 'Use in chat'}
             </button>
           ) : (
             <button className="btn primary" disabled={busy} onClick={discover}>
@@ -400,6 +405,7 @@ function OllamaDialog({ close }: { close: () => void }) {
 }
 
 function Row({ id, children, detail }: { id: Mode; children: ReactNode; detail: ReactNode }) {
+  const Heading = useHQ().data.setupStep ? 'h2' : 'h3'
   return (
     <div className="hq-ai-row" role="group" aria-label={providerNames[id]}>
       <div className={'hq-ai-logo hq-ai-logo-' + id} aria-hidden>
@@ -414,7 +420,7 @@ function Row({ id, children, detail }: { id: Mode; children: ReactNode; detail: 
         )}
       </div>
       <div className="hq-ai-provider">
-        <h3>{providerNames[id]}</h3>
+        <Heading>{providerNames[id]}</Heading>
         <div className="muted">{detail}</div>
       </div>
       <div className="hq-ai-row-controls">{children}</div>
@@ -425,19 +431,45 @@ function Row({ id, children, detail }: { id: Mode; children: ReactNode; detail: 
 type Panel =
   'setup' | 'ollama-setup' | 'ollama' | 'openrouter' | 'accounts' | 'chatgpt-model' | 'router-model'
 
-export function Connections({ children }: { children?: ReactNode }) {
+export function Connections({ children, setup = false }: { children?: ReactNode; setup?: boolean }) {
   const { go } = useHQ()
-  const { mode, models, connection, connectionError, busy, select, status } = useAssistant()
+  const { mode, models, connection, connectionError, busy, select, status, cancelSignIn } = useAssistant()
   const [panel, setPanel] = useState<Panel | null>(null)
   const close = () => setPanel(null)
+  const alert = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (connectionError && !busy && document.activeElement === document.body) alert.current?.focus()
+  }, [connectionError, busy])
   const needsSetup = status.chatgpt === 'offline' || status.chatgpt === 'unsupported'
   const ready = status.chatgpt === 'ready'
   const routerReady = status.openrouter === 'ready'
   const ollamaReady = status.ollama === 'ready'
   const activeAccount = status.chatgptAccounts.find((item) => item.active)
+  const native = isMacApp()
+  const unreachable =
+    'Headquarters couldn’t reach its built-in companion. Quit and reopen Headquarters, then try again.'
+  function setupButton(ollama = false) {
+    return native ? (
+      <button className="btn" disabled={busy} onClick={() => void connection('refresh', 'chatgpt')}>
+        <RotateCw size={15} aria-hidden />
+        Check again
+      </button>
+    ) : (
+      <button className="btn" disabled={busy} onClick={() => setPanel(ollama ? 'ollama-setup' : 'setup')}>
+        {ollama ? 'Set up Ollama' : 'Set up ChatGPT'}
+      </button>
+    )
+  }
   function useButton(id: Mode) {
+    if (setup && mode === id)
+      return (
+        <span role="status" className="hq-ai-selected">
+          <Check size={15} aria-hidden />
+          Selected
+        </span>
+      )
     return mode === id ? (
-      <button className="btn" onClick={() => go('chat')}>
+      <button className="btn" disabled={busy} onClick={() => go('chat')}>
         <Check size={15} aria-hidden />
         Open chat
       </button>
@@ -447,30 +479,51 @@ export function Connections({ children }: { children?: ReactNode }) {
         disabled={busy}
         onClick={() => {
           select(id)
-          go('chat')
+          if (!setup) go('chat')
         }}
       >
-        Use in chat
+        {setup ? 'Select' : 'Use in chat'}
       </button>
     )
   }
   return (
-    <div className="hq-ai-connections">
-      <PageTitle title="Connections" />
-      <section aria-labelledby="hq-ai-heading">
-        <h2 id="hq-ai-heading">AI providers</h2>
-        <p className="muted">
-          Choose who answers in Chat. You control the context shared with each provider.
-        </p>
+    <div className={setup ? 'hq-ai-connections hq-ai-setup' : 'hq-ai-connections'}>
+      {!setup && <PageTitle title="Connections" />}
+      <section
+        aria-labelledby={setup ? undefined : 'hq-ai-heading'}
+        aria-label={setup ? 'AI providers' : undefined}
+      >
+        {!setup && (
+          <>
+            <h2 id="hq-ai-heading">AI providers</h2>
+            <p className="muted">
+              Choose who answers in Chat. You control the context shared with each provider.
+            </p>
+          </>
+        )}
+        {cancelSignIn && (
+          <div className="hq-ai-row-controls">
+            <p role="status">Sign in through your browser, then return here.</p>
+            <button className="btn" onClick={cancelSignIn}>
+              Cancel sign-in
+            </button>
+          </div>
+        )}
         {connectionError && (
-          <div className="hq-ai-alert" role="alert">
+          <div className="hq-ai-alert" role="alert" ref={alert} tabIndex={-1}>
             {connectionError}
           </div>
         )}
         <div className="panel hq-ai-provider-list">
           <Row
             id="local"
-            detail={mode === 'local' ? 'Active · Works on this device' : 'Available offline for planning'}
+            detail={
+              mode === 'local'
+                ? setup
+                  ? 'Works on this device'
+                  : 'Active · Works on this device'
+                : 'Available offline for planning'
+            }
           >
             {useButton('local')}
           </Row>
@@ -480,7 +533,15 @@ export function Connections({ children }: { children?: ReactNode }) {
               busy ? (
                 'Checking connection…'
               ) : needsSetup ? (
-                'Requires the local companion on your computer'
+                native ? (
+                  status.chatgpt === 'unsupported' ? (
+                    'Update Headquarters to use ChatGPT plan sign-in.'
+                  ) : (
+                    unreachable
+                  )
+                ) : (
+                  'Requires the local companion on your computer'
+                )
               ) : ready ? (
                 <>
                   <div>
@@ -498,9 +559,7 @@ export function Connections({ children }: { children?: ReactNode }) {
             }
           >
             {needsSetup ? (
-              <button className="btn" disabled={busy} onClick={() => setPanel('setup')}>
-                Set up ChatGPT
-              </button>
+              setupButton()
             ) : ready ? (
               useButton('chatgpt')
             ) : (
@@ -517,8 +576,11 @@ export function Connections({ children }: { children?: ReactNode }) {
             detail={
               routerReady ? (
                 <>
-                  <div>{mode === 'openrouter' ? 'Active' : 'Connected'} · Until this page reloads</div>
-                  <button className="hq-ai-link" onClick={() => setPanel('router-model')}>
+                  <div>
+                    {mode === 'openrouter' ? 'Active' : 'Connected'} ·{' '}
+                    {native ? 'Until you reload or quit' : 'Until this page reloads'}
+                  </div>
+                  <button className="hq-ai-link" disabled={busy} onClick={() => setPanel('router-model')}>
                     Model · {models.openrouter}
                   </button>
                 </>
@@ -547,12 +609,18 @@ export function Connections({ children }: { children?: ReactNode }) {
           <Row
             id="ollama"
             detail={
-              ollamaReady ? (
+              native && status.ollama === 'offline' ? (
+                busy ? (
+                  'Checking connection…'
+                ) : (
+                  unreachable
+                )
+              ) : ollamaReady ? (
                 <>
                   <div>
                     {mode === 'ollama' ? 'Active' : 'Connected'} · {models.ollama}
                   </div>
-                  <button className="hq-ai-link" onClick={() => setPanel('ollama')}>
+                  <button className="hq-ai-link" disabled={busy} onClick={() => setPanel('ollama')}>
                     Change model
                   </button>
                 </>
@@ -562,9 +630,7 @@ export function Connections({ children }: { children?: ReactNode }) {
             }
           >
             {status.ollama === 'offline' ? (
-              <button className="btn" disabled={busy} onClick={() => setPanel('ollama-setup')}>
-                Set up Ollama
-              </button>
+              setupButton(true)
             ) : ollamaReady ? (
               <>
                 {useButton('ollama')}
@@ -585,8 +651,8 @@ export function Connections({ children }: { children?: ReactNode }) {
         </div>
         {routerReady && (
           <p className="muted">
-            Disconnecting clears this tab’s key. Revoke it separately in{' '}
-            <External href="https://openrouter.ai/settings/keys">OpenRouter keys</External>.
+            Disconnecting clears {native ? 'the key from this app' : 'this tab’s key'}. Revoke it separately
+            in <External href="https://openrouter.ai/settings/keys">OpenRouter keys</External>.
           </p>
         )}
       </section>
@@ -594,7 +660,7 @@ export function Connections({ children }: { children?: ReactNode }) {
       {(panel === 'setup' || panel === 'ollama-setup') && (
         <Setup close={close} ollama={panel === 'ollama-setup'} />
       )}
-      {panel === 'ollama' && <OllamaDialog close={close} />}
+      {panel === 'ollama' && <OllamaDialog close={close} setup={setup} />}
       {panel === 'openrouter' && <RouterLogin close={close} />}
       {panel === 'accounts' && <Accounts close={close} />}
       {(panel === 'router-model' || panel === 'chatgpt-model') && (

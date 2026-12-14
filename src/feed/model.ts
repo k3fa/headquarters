@@ -1,5 +1,5 @@
-import type { Activity, Data, HQEvent, Post } from '../types'
-import { addDays, dateKey, pageNames } from '../utils'
+import type { Activity, Data, HQEvent, Note, Post } from '../types'
+import { addDays, dateKey, pageNames, uid } from '../utils'
 import { searchKey } from '../searchKey'
 import { eventInterval, eventsOn, isOverdue } from '../plan/logic'
 
@@ -12,6 +12,36 @@ export type FeedFilter = {
   hidden: boolean
 }
 export const defaultFilter: FeedFilter = { tab: 'For you', category: '', source: '', hidden: false }
+
+// A copied note is independent of its original. Keep file names, link
+// permissions and the local note identifier out of the post.
+export function feedPostFromNote(note: Note): Post {
+  return {
+    id: uid(),
+    title: note.title,
+    body: note.text,
+    source: 'Notes',
+    category: 'Personal',
+    url: '',
+    created: new Date().toISOString(),
+    comments: [],
+    hidden: false,
+    read: false,
+    saved: false,
+  }
+}
+
+// Check the exact title/body pair once per note, even in a large workspace.
+// Include hidden posts so a copied note can't accidentally reappear.
+export function alreadyInFeed(posts: Post[]) {
+  const bodies = new Map<string, Set<string>>()
+  for (const post of posts) {
+    const entries = bodies.get(post.title) ?? new Set<string>()
+    entries.add(post.body)
+    bodies.set(post.title, entries)
+  }
+  return (note: Note) => bodies.get(note.title)?.has(note.text) ?? false
+}
 
 function normalize(value: string) {
   // Feed and History allow unaccented Latin queries. Stripping all Unicode
@@ -32,8 +62,14 @@ function newestFirst(a: { created: string }, b: { created: string }) {
   return Date.parse(b.created) - Date.parse(a.created)
 }
 
-export function postsForView(posts: Post[], filter = defaultFilter, query = '') {
+export function postsForView(
+  posts: Post[],
+  filter = defaultFilter,
+  query = '',
+  preferred: readonly Post['category'][] = [],
+) {
   const matches = searchTerms(query)
+  const personalize = filter.tab === 'For you' && !filter.hidden && preferred.length > 0
   return posts
     .filter(
       (post) =>
@@ -53,6 +89,11 @@ export function postsForView(posts: Post[], filter = defaultFilter, query = '') 
     )
     .sort((a, b) => {
       if (filter.tab === 'For you' && a.read !== b.read) return a.read ? 1 : -1
+      if (personalize && a.category !== b.category) {
+        const aPreferred = preferred.includes(a.category)
+        const bPreferred = preferred.includes(b.category)
+        if (aPreferred !== bPreferred) return aPreferred ? -1 : 1
+      }
       return newestFirst(a, b)
     })
 }

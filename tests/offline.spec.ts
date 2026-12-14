@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { sampleWorkspace } from './sampleWorkspace'
 
-test.use({ serviceWorkers: 'allow' })
+test.use({ storageState: sampleWorkspace(), serviceWorkers: 'allow' })
 
 async function openWorkspace(page: Page) {
   await page.goto('/')

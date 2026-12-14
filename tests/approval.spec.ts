@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Data } from '../src/types'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
+
 const name = 'Water the rosemary'
 const key = 'headquarters.workspace.v1'
 const read = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!) as Data, key)

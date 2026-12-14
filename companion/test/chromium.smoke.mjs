@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { cp, readFile, writeFile } from 'node:fs/promises'
+import { cp, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import ts from 'typescript'
+import { build } from 'vite'
+import { fileURLToPath } from 'node:url'
 import { fixture } from './fixture.mjs'
 import { localDaemon } from './local-daemon.mjs'
 
@@ -72,11 +73,22 @@ test(
   { timeout: 30_000 },
   async (t) => {
     const app = await fixture(t)
-    const source = await readFile(new URL('../../src/providers/index.ts', import.meta.url), 'utf8')
-    const code = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
-    }).outputText
-    await writeFile(join(app.dist, 'providers.js'), code)
+    // Compile the provider's full module graph, including the native bridge,
+    // independently of the React shell and without using a production issuer.
+    await build({
+      configFile: false,
+      publicDir: false,
+      logLevel: 'silent',
+      build: {
+        outDir: app.dist,
+        emptyOutDir: false,
+        lib: {
+          entry: fileURLToPath(new URL('../../src/providers/index.ts', import.meta.url)),
+          formats: ['es'],
+          fileName: () => 'providers.js',
+        },
+      },
+    })
     await writeFile(
       join(app.dist, 'main.js'),
       [
@@ -131,8 +143,10 @@ test(
     await cp(new URL('../../dist/', import.meta.url), app.dist, { recursive: true })
     const { page, problems } = await syntheticBrowser(t, app)
     const button = (name) => page.getByRole('button', { name, exact: true })
-    await page.goto(app.origin + '/#/connections')
+    await page.goto(app.origin)
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    await button('Skip setup').click()
+    await button('Connections').click()
     await button('Continue with ChatGPT').click()
     await button('Got it').click()
     await button('Model · Automatic').click()

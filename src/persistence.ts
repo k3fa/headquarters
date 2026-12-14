@@ -1,7 +1,7 @@
 import { textSlice } from './textSlice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppContext, Data, Page } from './types'
-import { sample } from './sample'
+import { empty, sample } from './sample'
 import { readWorkspace, serializeWorkspace, WorkspaceLimitError } from './validation'
 import { clearFileLinks } from './fileLinks/storage'
 import { uid } from './utils'
@@ -31,17 +31,25 @@ type Snapshot = {
 function stored(raw: string): Snapshot {
   return { ...readWorkspace(raw), raw, status: 'ready' }
 }
+function firstRun(): Data {
+  return { ...empty(), setupStep: 'profile' }
+}
 function initial(): Snapshot {
   let raw: string | null = null
   try {
     raw = localStorage.getItem(storageKey)
     if (raw !== null) return stored(raw)
-    const data = sample()
+    const data = firstRun()
     const encoded = JSON.stringify(data)
     localStorage.setItem(storageKey, encoded)
     return { data, raw: encoded, generation: '', status: 'ready' }
   } catch {
-    return { data: sample(), raw, generation: '', status: raw === null ? 'pending' : 'damaged' }
+    return {
+      data: raw === null ? firstRun() : sample(),
+      raw,
+      generation: '',
+      status: raw === null ? 'pending' : 'damaged',
+    }
   }
 }
 function failedSave(base: Snapshot, data: Data, reason: unknown): Snapshot {

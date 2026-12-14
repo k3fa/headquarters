@@ -2,6 +2,10 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { empty } from '../src/sample'
 import { protectWorkspace } from '../src/backup'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
+
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const secret = 'fictional orchard blocks in bloom'
 const upload = (page: Page, raw: string) =>

@@ -1,0 +1,212 @@
+.setup {
+  display: grid;
+  grid-template-columns: clamp(320px, 35vw, 530px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--paper);
+}
+.setup-guide {
+  grid-row: 1/3;
+  background: var(--sky);
+  display: flex;
+  flex-direction: column;
+  --indent: clamp(36px, 4vw, 68px);
+  padding-top: var(--indent);
+}
+.setup-guide .hq-brand,
+.setup-guide ol {
+  margin-left: var(--indent);
+}
+.setup-guide ol {
+  padding: 0;
+  list-style: none;
+  margin-top: clamp(68px, 11vh, 114px);
+  margin-bottom: 16px;
+}
+.setup-guide li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.setup-guide li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: calc(50% + 14px);
+  height: 26px;
+  left: 13.5px;
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  width: 1px;
+}
+.setup-guide li > span {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--muted) 56%, transparent);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.setup-guide li[aria-current] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.setup-guide li[aria-current] > span {
+  background: #275cda;
+  border-color: #275cda;
+  color: #fff;
+}
+.setup-guide li:has(svg) > span {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.setup-guide:after {
+  content: '';
+  display: block;
+  margin-top: auto;
+  height: min(46vh, 28vw, 424px);
+  background: var(--scene) 89% bottom/auto 100% no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 26%);
+  mask-image: linear-gradient(transparent, #000 26%);
+}
+.setup-skip {
+  justify-self: end;
+  margin: clamp(24px, 4vh, 38px) clamp(36px, 3.5vw, 48px) 0 0;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.setup-body {
+  --gap: clamp(32px, 5vw, 88px);
+  align-self: center;
+  justify-self: center;
+  width: min(640px, 100% - 2 * var(--gap));
+  min-width: 0;
+  padding: 36px 0 max(60px, 9vh);
+}
+.setup-step {
+  font-size: 13px;
+  color: var(--blue);
+  font-weight: 600;
+}
+.setup h1 {
+  font-size: clamp(40px, 3vw, 44px);
+  letter-spacing: -0.04em;
+  margin-top: 8px;
+  outline: none;
+}
+.setup-lede {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.55;
+  margin: 10px 0 28px;
+}
+#setup-profile input {
+  min-height: 46px;
+  font-size: 16px;
+}
+.setup-local {
+  margin-top: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.setup-local svg {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.setup-body footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.setup-body footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.setup-body footer .primary {
+  padding-inline: 20px;
+  margin-left: auto;
+}
+.setup-body .data-rows button {
+  min-height: 44px;
+}
+@media (max-width: 979px) {
+  .setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .setup-guide,
+  .setup-skip {
+    grid-area: 1/1;
+  }
+  .setup-guide {
+    --indent: 20px;
+    padding-top: 22px;
+    height: 132px;
+    background:
+      linear-gradient(var(--sky) 0 44px, transparent 95px),
+      var(--scene) right bottom/cover no-repeat,
+      var(--sky);
+  }
+  .setup-guide ol,
+  .setup-guide:after {
+    display: none;
+  }
+  .setup-skip {
+    align-self: start;
+    margin: 15px 20px 0 0;
+  }
+  .setup-body {
+    --gap: 20px;
+    align-self: start;
+    padding-top: 32px;
+    padding-bottom: 36px;
+  }
+  .setup h1 {
+    font-size: clamp(30px, 6vw, 34px);
+  }
+}
+@media (max-width: 360px) {
+  .setup-body {
+    --gap: 16px;
+  }
+  .setup-guide {
+    --indent: 16px;
+  }
+  .setup-skip {
+    margin-right: 16px;
+  }
+  .setup-body footer .primary {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 440px) {
+  .setup-guide {
+    background-size:
+      auto,
+      auto 96px,
+      auto;
+  }
+}
+@media (max-width: 979px) {
+  .setup + .toast-host {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .setup-body {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}

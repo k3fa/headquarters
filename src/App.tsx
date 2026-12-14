@@ -27,6 +27,8 @@ import { useHQ } from './store'
 import type { Page, Editor } from './types'
 import { pageNames } from './utils'
 import { Brief } from './Brief'
+import { Setup } from './Setup'
+import { isMacApp } from './desktop'
 import { Install } from './Install'
 import { DataConnections, ImportDialog, NoteEditor, Notes, Settings } from './DataTools'
 import { Finder } from './Search'
@@ -181,19 +183,21 @@ function Rail({
         </div>
         <div className="rail-section rail-bottom">
           {nav(['connections', Cable])}
-          <button
-            className="rail-link"
-            title="Download app"
-            aria-label="Download app"
-            data-label="Download app"
-            onClick={() => {
-              close()
-              download()
-            }}
-          >
-            <Download size={18} />
-            <span>Download app</span>
-          </button>
+          {!isMacApp() && (
+            <button
+              className="rail-link"
+              title="Download app"
+              aria-label="Download app"
+              data-label="Download app"
+              onClick={() => {
+                close()
+                download()
+              }}
+            >
+              <Download size={18} />
+              <span>Download app</span>
+            </button>
+          )}
           {nav(['settings', SettingsIcon])}
         </div>
       </nav>
@@ -278,6 +282,11 @@ function collapsedRail() {
   }
 }
 export function App() {
+  const { data } = useHQ()
+  return data.setupStep ? <Setup step={data.setupStep} /> : <Workspace />
+}
+
+function Workspace() {
   const { page, data, today, open, modal, go, editorRevision } = useHQ()
   const [compact, setCompact] = useState(collapsedRail)
   const [drawer, setDrawer] = useState(false)
@@ -304,12 +313,17 @@ export function App() {
       if (desktop.matches) setDrawer(false)
     }
     desktop.addEventListener('change', update)
+    function settings() {
+      if (!document.querySelector('dialog[open]')) go('settings')
+    }
+    if (isMacApp()) addEventListener('hq:settings', settings)
     addEventListener('keydown', keys)
     return () => {
       removeEventListener('keydown', keys)
+      removeEventListener('hq:settings', settings)
       desktop.removeEventListener('change', update)
     }
-  }, [open])
+  }, [open, go])
   const View = screens[page]
   const Editor = modal && editors[modal.kind]
   const railProps = { download: () => setDownload(true), close: () => setDrawer(false) }

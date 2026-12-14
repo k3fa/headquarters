@@ -41,6 +41,13 @@ const chatLine = z.object({
 const schema = z.object({
   version: z.literal(1),
   sample: z.boolean(),
+  setupStep: z.enum(['profile', 'provider', 'data', 'feed']).optional(),
+  setupReview: z.literal(true).optional(),
+  feedPreferences: z
+    .array(z.enum(['Personal', 'Projects', 'Interests']))
+    .max(3)
+    .refine((items) => new Set(items).size === items.length)
+    .optional(),
   theme: z.enum(['system', 'light', 'dark']),
   profile: z.object({ name: short, headline: short, bio: text, location: short, url }),
   tasks: list(

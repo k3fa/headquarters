@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Cable, Check, ChevronDown, FileUp, MessageSquare, Trash2 } from 'lucide-react'
 import { useHQ } from '../store'
+import { isMacApp } from '../desktop'
 import { searchKey } from '../searchKey'
 import { Dialog } from '../ui'
 import { providerNames, useAssistant } from './runtime'
@@ -238,7 +239,7 @@ export function ContextPicker({ close, tasksOpen = false }: { close: () => void;
           {remote && (!!recent.length || !retainRecent || !retain) && !has('history') && (
             <label>
               <input type="checkbox" checked={retain} onChange={(event) => setRetain(event.target.checked)} />
-              Recent messages to {label} in this tab
+              Recent messages to {label} in this {isMacApp() ? 'window' : 'tab'}
             </label>
           )}
         </div>
@@ -343,8 +344,8 @@ export function ChatHistory({ close }: { close: () => void }) {
     <Dialog title="Chat history" onClose={close}>
       <div className="hq-ai-copy">
         <p className="muted">
-          Saved in this browser and included in workspace backups. Opening a chat doesn’t send its messages
-          anywhere.
+          Saved {isMacApp() ? 'on this Mac' : 'in this browser'} and included in workspace backups. Opening a
+          chat doesn’t send its messages anywhere.
         </p>
         {!!data.chats.length && (
           <input

@@ -3,8 +3,13 @@ import AxeBuilder from '@axe-core/playwright'
 import { sample } from '../src/sample'
 import type { Data } from '../src/types'
 import type { ChatMessage } from '../src/providers'
+import { sampleWorkspace } from './sampleWorkspace'
 
-test.use({ timezoneId: 'America/New_York', locale: 'en-US' })
+test.use({
+  storageState: sampleWorkspace(new Date(2026, 11, 14, 10, 45)),
+  timezoneId: 'America/New_York',
+  locale: 'en-US',
+})
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const field = (page: Page) => page.getByRole('textbox', { name: 'Message', exact: true })

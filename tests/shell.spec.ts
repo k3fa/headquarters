@@ -4,6 +4,10 @@ import { readFile } from 'node:fs/promises'
 import { readBackup } from '../src/validation'
 import { sample } from '../src/sample'
 import { dateKey } from '../src/utils'
+import { sampleWorkspace, sampleState } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
+
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const modal = (page: Page) => page.getByRole('dialog')
 async function open(page: Page, route = 'brief') {
@@ -117,8 +121,10 @@ test('calendar review, undo and text duplicate prevention', async ({ page }) => 
     else await expect(button(page, 'Save note')).toBeDisabled()
   }
 })
-test('time changes and midnight refresh on the same page', async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 11, 14, 23, 59, 45) })
+test('time changes and midnight refresh on the same page', async ({ page, baseURL }) => {
+  const time = new Date(2026, 11, 14, 23, 59, 45)
+  await page.context().setStorageState(sampleState(baseURL, time))
+  await page.clock.install({ time })
   await open(page)
   await expect(page.locator('.alpine-date')).toContainText('December 14')
   await page.clock.fastForward(40000)

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { readBackup } from '../src/validation'
 import { empty } from '../src/sample'
+import { sampleState } from './sampleWorkspace'
 
 async function exportCopy(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
@@ -15,7 +16,9 @@ async function exportCopy(page: Page) {
 
 test('generated chat and note titles keep only complete characters in the exported backup', async ({
   page,
+  baseURL,
 }) => {
+  await page.context().setStorageState(sampleState(baseURL))
   // The chat title starts at "Note: " and the note title starts after that prefix.
   const start = '緑'.repeat(69)
   const noteTitle = start + '🌱' + '原'.repeat(8)

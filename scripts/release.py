@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -47,7 +48,7 @@ def source_names(root):
         if (not name or path.is_absolute() or path.as_posix() != name or '..' in path.parts
                 or '\\' in name or ':' in name or name.startswith(('dist/', 'runtime/', 'node_modules/', '.openai/'))
                 or name == 'release.json' or any(part.startswith('.') for part in path.parts)
-                and name not in {'.gitattributes', '.gitignore', '.prettierrc.json'}):
+                and name not in {'.codex/environments/environment.toml', '.gitattributes', '.gitignore', '.prettierrc.json'}):
             raise ValueError(f'Invalid release path: {name}')
     return names
 
@@ -139,6 +140,15 @@ def package(folder, files, runtimes):
     lines = [make_zip(folder / 'Headquarters.zip', files)]
     if runtimes:
         for label in PLATFORMS:
+            if label.startswith('Mac-'):
+                runtime = runtime_files(runtimes, label)
+                sys.path.insert(0, str(ROOT))
+                from mac.bundle import make_app
+                arch = 'arm64' if label == 'Mac-Apple-Silicon' else 'x86_64'
+                lines.append(make_app(folder / f'Headquarters-{label}.zip', arch,
+                                     json.loads(files['package.json'])['version'], runtime,
+                                     files, folder / 'Headquarters.zip', ROOT))
+                continue
             lines.append(make_zip(folder / f'Headquarters-{label}.zip', files, runtimes, label))
     (folder / 'SHA256SUMS.txt').write_bytes(('\n'.join(lines) + '\n').encode())
 
@@ -175,6 +185,7 @@ def run():
     args = parser.parse_args()
     if args.build and (args.out or args.runtimes):
         parser.error('Run --build before preparing platform editions.')
+    sys.dont_write_bytecode = True
     files = reviewed_sources(ROOT)
     if args.build:
         build(ROOT, files)

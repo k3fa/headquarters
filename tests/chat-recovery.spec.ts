@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Data } from '../src/types'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Message', exact: true })

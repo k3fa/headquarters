@@ -2,7 +2,11 @@
 
 The companion is an optional, single-user server for a trusted computer. The workspace and local planner work without an AI account. Both online providers require internet access and an explicit sign-in.
 
-## Start the release
+## Mac app
+
+Drag Headquarters.app to Applications. Open it to start the companion automatically. Command-Q stops the companion. The system browser handles provider approval, then the original app window verifies the result. Sign-in may be cancelled from the app. The app uses a per-launch window session and a separate provider directory in `~/Library/Application Support/Headquarters/Provider/`. Do not share its contents. Use an encrypted workspace backup for migration, and sign in again on the new installation.
+
+## Start a portable or browser-based release
 
 1. Extract the complete Headquarters archive. Platform editions include Node.js. For the portable edition, install [Node.js](https://nodejs.org/en/download) 22.18 or a current LTS version.
 2. Run the supplied Start script for your system, or open a terminal in the extracted folder and run `node companion/server.mjs --open`.
@@ -41,7 +45,7 @@ Discovery starts only when requested. The companion calls only `127.0.0.1:11434`
 ## Privacy and troubleshooting
 
 - Use a trusted personal computer. The server binds only to `127.0.0.1:4317` and checks the host, origin, request type and browser context. These browser protections cannot isolate other software or users already running on the same machine. Keep the port private. Do not tunnel or publish it.
-- The companion stores a host identifier, saved registrations and OAuth credentials at `~/.config/headquarters/session.json`. Treat it as a password. On Unix the directory and file are owner-only (`0700` and `0600`). On Windows keep the user profile private. Never share, synchronize or include the file in an archive. If the file is unreadable or unsafe, sign-in is disabled while the local planner stays available.
+- The browser edition’s companion stores a host identifier, saved registrations and OAuth credentials at `~/.config/headquarters/session.json`. Treat it as a password. On Unix the directory and file are owner-only (`0700` and `0600`). On Windows keep the user profile private. Never share, synchronize or include the file in an archive. If the file is unreadable or unsafe, sign-in is disabled while the local planner stays available.
 - If the page still offers **Set up ChatGPT**, reopen the exact local address with the companion running. A hosted page cannot control this server. If sign-in expires or opens in a different tab, start again in the original browser. Allow temporary session storage and use a current browser. Keep the companion running through the callback.
 - A key or plan can remain visible locally until its next request reports revocation. If the active account changes, review the account in Connections and choose it again. Headquarters can renew a session while checking the model list. It never retries a submitted generation automatically. Check plan usage before retrying. Stopping a request cannot undo processing that already happened upstream.
 

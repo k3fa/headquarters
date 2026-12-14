@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { readBackup } from '../src/validation'
+import { sampleWorkspace } from './sampleWorkspace'
 
-test.use({ timezoneId: 'UTC' })
+test.use({ storageState: sampleWorkspace(), timezoneId: 'UTC' })
 
 const day = (date: Date) => date.toISOString().slice(0, 10)
 const compact = (text: string) => text.replaceAll('-', '')

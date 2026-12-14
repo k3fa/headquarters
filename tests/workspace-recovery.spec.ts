@@ -1,4 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
 
 function button(root: Page | Locator, name: string) {
   return root.getByRole('button', { name, exact: true })

@@ -497,3 +497,64 @@
     justify-content: start;
   }
 }
+
+.panel.feed-preferences {
+  border-radius: 14px;
+  overflow: hidden;
+}
+.feed-preferences label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 14px 18px;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.feed-preferences label + label {
+  border-top: 1px solid var(--line);
+}
+.feed-preferences label.selected {
+  background: var(--soft);
+}
+.feed-preferences small {
+  display: block;
+  font-size: 13px;
+}
+.feed-preferences input[type='checkbox'] {
+  height: 18px;
+  width: 18px;
+}
+.feed-preference-status,
+.feed-customize .feed-error {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.feed-setup-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 18px;
+}
+.feed-add-notes {
+  display: grid;
+  gap: 16px;
+}
+.feed-add-notes .hq-note > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.feed-add-notes .actions {
+  margin-top: 0;
+}
+@media (max-width: 779px) {
+  .feed-add-notes .hq-note > div {
+    flex-basis: 100%;
+  }
+  :is(.feed-customize, .feed-add-notes, .feed-setup, .feed-page) .btn {
+    min-height: 44px;
+  }
+}

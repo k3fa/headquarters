@@ -1,4 +1,5 @@
 import { chromium, expect, test } from '@playwright/test'
+import { sampleWorkspace } from './sampleWorkspace'
 
 test('a private host can serve the install manifest and icons on the first visit', async ({
   baseURL,
@@ -64,7 +65,7 @@ test('a private host can serve the install manifest and icons on the first visit
   }
 })
 
-test.use({ serviceWorkers: 'allow' })
+test.use({ storageState: sampleWorkspace(), serviceWorkers: 'allow' })
 
 test('every parsed app shortcut opens its intended section from a closed app offline', async ({
   context,

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
 
 const panel = (page: Page) => page.locator('main .install-choices')
 const install = (page: Page) => page.getByRole('button', { name: 'Install', exact: true })

@@ -4,8 +4,10 @@ import AxeBuilder from '@axe-core/playwright'
 import { calendarImport } from '../src/calendarImport'
 import { empty } from '../src/sample'
 import type { HQEvent } from '../src/types'
+import { sampleWorkspace } from './sampleWorkspace'
 
 test.use({
+  storageState: sampleWorkspace(new Date(2026, 11, 14, 10, 45)),
   timezoneId: 'America/New_York',
   locale: 'en-US',
   ...(process.env.HQ_PLAN_TEST_URL ? { baseURL: process.env.HQ_PLAN_TEST_URL } : {}),

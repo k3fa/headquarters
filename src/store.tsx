@@ -210,10 +210,11 @@ export function Store({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', apply)
   }, [data.theme])
   useEffect(() => {
-    document.title = pageNames[page] + ' · Headquarters'
+    document.title = (data.setupStep ? 'Set up' : pageNames[page]) + ' · Headquarters'
+    if (data.setupStep) return
     window.scrollTo({ top: 0 })
     document.querySelector('main')?.focus({ preventScroll: true })
-  }, [page])
+  }, [page, data.setupStep])
   return (
     <HQ.Provider
       value={{

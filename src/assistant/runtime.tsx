@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { z } from 'zod'
 import { useHQ } from '../store'
+import { isMacApp } from '../desktop'
 import { Dialog } from '../ui'
 import { dateKey, uid } from '../utils'
 import { timeOf } from '../plan/logic'
@@ -91,6 +92,14 @@ function safeError(error: unknown) {
     : new Error('Something interrupted the request. Please try again.')
 }
 
+function signInMessage(error: unknown) {
+  if (error instanceof DOMException && error.name === 'AbortError')
+    return new ProviderError('login_cancelled').message
+  return error instanceof ProviderError && error.code === 'timeout'
+    ? 'Sign-in timed out. Start again when you’re ready.'
+    : safeError(error).message
+}
+
 function useRuntime() {
   const {
     data,
@@ -111,6 +120,8 @@ function useRuntime() {
   } = useHQ()
   const [status, setStatus] = useState(initialStatus)
   const [busy, setBusy] = useState(true)
+  const signIn = useRef<AbortController | null>(null)
+  const [waitingForBrowser, setWaitingForBrowser] = useState(false)
   const [connectionError, setConnectionError] = useState('')
   const [mode, setMode] = useState<Mode>('local')
   const [models, setModels] = useState({ chatgpt: '', openrouter: DEFAULT_OPENROUTER_MODEL, ollama: '' })
@@ -128,6 +139,12 @@ function useRuntime() {
   const bindings = useRef(new Map<number, TaskApproval>())
   const settling = useRef(false)
   const [reviewing, setReviewing] = useState(false)
+  // Only the native flow waits for a separate browser. Leaving the current
+  // step or screen must prevent its eventual callback from interrupting edits.
+  const onProviderScreen = data.setupStep === 'provider' || (!data.setupStep && page === 'connections')
+  useLayoutEffect(() => {
+    if (onProviderScreen) return () => signIn.current?.abort()
+  }, [onProviderScreen])
   useLayoutEffect(() => {
     registerChatDraft(draft)
     return () => registerChatDraft('')
@@ -211,12 +228,28 @@ function useRuntime() {
     let alive = true
     void (async () => {
       let signedIn: ProviderId | null = null
+      // ChatGPT may need to repeat authorization during callback completion.
+      const retry =
+        isMacApp() && new URLSearchParams(location.search).has('hq_callback') ? new AbortController() : null
+      signIn.current = retry
       try {
-        signedIn = await finishProviderLogin()
+        signedIn = await finishProviderLogin(retry?.signal, () => {
+          if (alive && retry && !retry.signal.aborted) {
+            // A callback starts at / and restores the hash without a navigation
+            // event. Keep the second browser prompt and its cancel action visible.
+            if (!data.setupStep) go('connections')
+            setWaitingForBrowser(true)
+          }
+        })
       } catch (error) {
         if (alive) {
-          setConnectionError(safeError(error).message)
-          go('connections')
+          setConnectionError(signInMessage(error))
+          if (!data.setupStep && !retry?.signal.aborted) go('connections')
+        }
+      } finally {
+        if (alive && retry) {
+          signIn.current = null
+          setWaitingForBrowser(false)
         }
       }
       if (!alive) return
@@ -226,7 +259,7 @@ function useRuntime() {
       setBusy(false)
       if (signedIn && current[signedIn] === 'ready') {
         select(signedIn)
-        go('connections')
+        if (!data.setupStep) go('connections')
         if (signedIn === 'chatgpt') {
           let seen = false
           try {
@@ -241,6 +274,7 @@ function useRuntime() {
     })()
     return () => {
       alive = false
+      signIn.current?.abort()
     }
   }, [])
 
@@ -478,7 +512,11 @@ function useRuntime() {
             throw new ProviderError('storage')
           }
         }
-        await connectProvider(provider, accountId)
+        if (isMacApp()) {
+          signIn.current = new AbortController()
+          setWaitingForBrowser(true)
+        }
+        await connectProvider(provider, accountId, signIn.current?.signal)
         return
       }
       if (action !== 'refresh') {
@@ -493,9 +531,12 @@ function useRuntime() {
       }
     } catch (error) {
       if (action === 'connect') removeDrafts()
-      setConnectionError(safeError(error).message)
+      setConnectionError(action === 'connect' ? signInMessage(error) : safeError(error).message)
     } finally {
-      if (action !== 'connect') updateStatus(await getProviderStatus())
+      if (action === 'connect') {
+        signIn.current = null
+        setWaitingForBrowser(false)
+      } else updateStatus(await getProviderStatus())
       setBusy(false)
     }
   }
@@ -531,6 +572,7 @@ function useRuntime() {
     connected,
     status,
     busy,
+    cancelSignIn: waitingForBrowser ? () => signIn.current?.abort() : null,
     connectionError,
     connection,
     select,

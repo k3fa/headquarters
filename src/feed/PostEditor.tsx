@@ -6,7 +6,7 @@ import { safeUrl, uid } from '../utils'
 import { categories } from './model'
 import type { Post } from '../types'
 
-export function PostEditor() {
+export function PostEditor({ setup = false }: { setup?: boolean } = {}) {
   const { data, modal, update, close, toast, go } = useHQ()
   const [error, setError] = useState('')
   const sourceList = useId()
@@ -14,6 +14,9 @@ export function PostEditor() {
   const conflict = useRecordConflict(current, close, 'duplicate')
   // Keep uncontrolled fields anchored to the version the user opened.
   const [existing] = useState(current)
+  const [category] = useState(
+    () => current?.category ?? (data.feedPreferences?.length === 1 ? data.feedPreferences[0] : 'Personal'),
+  )
   if (modal?.id && !existing) {
     return (
       <Dialog title="Entry unavailable" onClose={conflict.dismiss}>
@@ -74,7 +77,7 @@ export function PostEditor() {
     )
     close()
     toast(copy ? 'Saved as a new item.' : editing ? 'Entry updated' : 'Added to your feed')
-    if (!editing) go('feed', id)
+    if (!editing && !setup) go('feed', id)
   }
 
   return (
@@ -86,7 +89,7 @@ export function PostEditor() {
         </label>
         <label className="field">
           Category
-          <select name="category" defaultValue={existing?.category}>
+          <select name="category" defaultValue={category}>
             {categories.map((category) => (
               <option key={category}>{category}</option>
             ))}

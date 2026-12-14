@@ -6,10 +6,16 @@ import { createCompanion } from '../companion/server.mjs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { tsImport } from 'tsx/esm/api'
+const { sampleState } = await tsImport('../tests/sampleWorkspace.ts', import.meta.url)
 const server = await createCompanion({ directory: await mkdtemp(join(tmpdir(), 'hq-demo-')) })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const browser = await chromium.launch({ executablePath: process.env.HQ_BROWSER || '/usr/bin/chromium' })
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+const origin = 'http://127.0.0.1:' + server.address().port
+const page = await browser.newPage({
+  viewport: { width: 1280, height: 900 },
+  storageState: sampleState(origin),
+})
 const button = (name) => page.getByRole('button', { name, exact: true })
 const external = []
 await page.route('**/*', (route) => {
@@ -20,7 +26,7 @@ await page.route('**/*', (route) => {
   return route.continue()
 })
 try {
-  await page.goto('http://127.0.0.1:' + server.address().port + '/#/connections')
+  await page.goto(origin + '/#/connections')
   await page
     .getByRole('group', { name: 'Ollama' })
     .getByRole('button', { name: 'Connect' })

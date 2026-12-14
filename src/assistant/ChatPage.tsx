@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { Chat } from '../types'
 import { useHQ } from '../store'
+import { isMacApp } from '../desktop'
 import { displayTime } from '../utils'
 import { ProviderError } from '../providers'
 import { actionList } from './actions'
@@ -232,7 +233,11 @@ function Privacy({ open }: { open: () => void }) {
   const { mode, models, scope, recent, label, pending } = useAssistant()
   const selection = scopeLabel(scope)
   if (mode === 'local')
-    return <div className="hq-ai-privacy">Works on this device. Chats are saved in this browser.</div>
+    return (
+      <div className="hq-ai-privacy">
+        Works on this device. Chats are saved {isMacApp() ? 'on this Mac' : 'in this browser'}.
+      </div>
+    )
   const provider = mode === 'chatgpt' ? label : label + ' · ' + models[mode]
   return (
     <div className="hq-ai-privacy">

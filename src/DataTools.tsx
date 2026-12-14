@@ -29,16 +29,24 @@ import { ExportButton, Unlock, inventory } from './BackupDialog'
 import type { Encrypted } from './backup'
 import { readFile, type FileImport } from './imports'
 import { uniqueEvents } from './calendarImport'
+import { alreadyInFeed, feedPostFromNote } from './feed/model'
+import { isMacApp } from './desktop'
 import { Install } from './Install'
 
 const counted = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's')
-export function DataConnections() {
+export function DataConnections({ setup = false }: { setup?: boolean } = {}) {
   const { open, data, go } = useHQ()
   const links = useLinkedFiles()
   return (
     <section className="hq-data">
-      <h2>Your data</h2>
-      <p className="muted">Stored in this browser. Choose what to share in AI chat.</p>
+      {!setup && (
+        <>
+          <h2>Your data</h2>
+          <p className="muted">
+            {isMacApp() ? 'Stored on this Mac.' : 'Stored in this browser.'} Choose what to share in AI chat.
+          </p>
+        </>
+      )}
       <div className="panel data-rows">
         <button onClick={() => open({ kind: 'note' })}>
           <NotebookPen />
@@ -56,24 +64,33 @@ export function DataConnections() {
           </span>
           <ChevronRight />
         </button>
-        {links.button}
-        <button onClick={() => open({ kind: 'import', id: 'restore' })}>
-          <RotateCcw />
-          <span>
-            <b>Restore backup</b>
-            <small>Replace this workspace from a JSON file.</small>
-          </span>
-          <ChevronRight />
-        </button>
-        <button onClick={() => go('notes')}>
-          <Files />
-          <span>
-            <b>Notes and files</b>
-            <small>{data.notes.length} saved on this device</small>
-          </span>
-          <ChevronRight />
-        </button>
+        {(!setup || links.available) && links.button}
+        {!setup && (
+          <>
+            <button onClick={() => open({ kind: 'import', id: 'restore' })}>
+              <RotateCcw />
+              <span>
+                <b>Restore backup</b>
+                <small>Replace this workspace from a JSON file.</small>
+              </span>
+              <ChevronRight />
+            </button>
+            <button onClick={() => go('notes')}>
+              <Files />
+              <span>
+                <b>Notes and files</b>
+                <small>{data.notes.length} saved on this device</small>
+              </span>
+              <ChevronRight />
+            </button>
+          </>
+        )}
       </div>
+      {setup && (data.notes.length > 0 || data.events.length > 0) && (
+        <p className="muted" role="status">
+          {counted(data.notes.length, 'note')} · {counted(data.events.length, 'calendar event')}
+        </p>
+      )}
       {links.list}
     </section>
   )
@@ -197,7 +214,10 @@ export function ImportDialog() {
       setRestoring(true)
       setError('')
       try {
-        if (!(await review.commit(selected.data, 'restore'))) return
+        const next = { ...selected.data }
+        delete next.setupStep
+        delete next.setupReview
+        if (!(await review.commit(next, 'restore'))) return
       } catch (e) {
         setError((e as Error).message)
         return
@@ -218,7 +238,8 @@ export function ImportDialog() {
         'Imported ' + events.length + ' calendar events',
         'calendar',
       )
-      go('calendar', 'schedule/' + events[0].date)
+      if (data.setupStep) close()
+      else go('calendar', 'schedule/' + events[0].date)
       toast('Calendar imported', () =>
         update(
           (d) => {
@@ -237,7 +258,8 @@ export function ImportDialog() {
         'Imported ' + selected.note.title,
         'notes',
       )
-      go('notes')
+      if (data.setupStep) close()
+      else go('notes')
       toast('File saved as a note')
     }
   }
@@ -306,7 +328,7 @@ export function ImportDialog() {
           <p>
             {restore
               ? 'You can review the backup before replacing anything.'
-              : 'Calendar imports are snapshots. Text and CSV files become searchable notes. Files stay in this browser.'}
+              : 'Calendar imports are snapshots. Text and CSV files become searchable notes. Imported copies stay on this device.'}
           </p>
         )}
         {selected?.kind === 'calendar' && (
@@ -504,6 +526,7 @@ export function Notes() {
   const { open, data, update, toast, go } = useHQ()
   const [query, setQuery] = useState('')
   const needle = searchKey(query.trim())
+  const copied = alreadyInFeed(data.posts)
   const items = needle
     ? data.notes.filter((n) => searchKey(n.title + ' ' + n.text).includes(needle))
     : data.notes
@@ -546,25 +569,13 @@ export function Notes() {
               <button
                 className="btn"
                 onClick={() => {
-                  if (data.posts.some((p) => p.title === n.title && p.body === n.text)) {
+                  if (copied(n)) {
                     go('feed')
                     return
                   }
                   update(
                     (d) => {
-                      d.posts.unshift({
-                        id: uid(),
-                        title: n.title,
-                        body: n.text,
-                        source: 'Notes',
-                        category: 'Personal',
-                        url: '',
-                        created: new Date().toISOString(),
-                        saved: false,
-                        hidden: false,
-                        read: false,
-                        comments: [],
-                      })
+                      d.posts.unshift(feedPostFromNote(n))
                     },
                     'Added a note to your feed',
                     'feed',
@@ -573,9 +584,7 @@ export function Notes() {
                 }}
               >
                 <BookOpen size={16} />
-                {data.posts.some((p) => p.title === n.title && p.body === n.text)
-                  ? 'View feed'
-                  : 'Add to feed'}
+                {copied(n) ? 'View feed' : 'Add to feed'}
               </button>
             </div>
           ))}
@@ -674,8 +683,22 @@ export function Settings() {
           <p className="muted">
             {data.sample
               ? 'This workspace includes fictional sample data.'
-              : 'Your workspace lives in this browser.'}
+              : isMacApp()
+                ? 'Your workspace stays on this Mac.'
+                : 'Your workspace lives in this browser.'}
           </p>
+          <button
+            className="btn"
+            disabled={!!editing}
+            onClick={() => {
+              update((d) => {
+                d.setupStep = 'profile'
+                d.setupReview = true
+              })
+            }}
+          >
+            Review setup
+          </button>
           {data.sample && (
             <button className="btn primary" onClick={() => beginReset('blank')}>
               Start fresh
@@ -707,13 +730,13 @@ export function Settings() {
             ))}
           </div>
         </section>
-        <Install />
+        {!isMacApp() && <Install />}
         <section className="panel">
           <h2>Data and backup</h2>
           <p>{inventory(data)}</p>
           <p className="muted">
-            Choose an encrypted or plain JSON backup. Encryption protects the file only. This browser stores
-            your workspace and chat history in plain text.
+            Choose an encrypted or plain JSON backup. Encryption protects the file only.{' '}
+            {isMacApp() ? 'This Mac' : 'This browser'} stores your workspace and chat history in plain text.
           </p>
           <div className="page-tools">
             <ExportButton>

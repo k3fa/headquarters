@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { empty, sample } from '../src/sample'
 import { readBackup } from '../src/validation'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
 
 const key = 'headquarters.workspace.v1'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

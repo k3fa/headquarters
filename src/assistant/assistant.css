@@ -114,7 +114,7 @@
   background: #fff;
   border: 1px solid var(--line);
 }
-.hq-ai-provider h3 {
+.hq-ai-provider :is(h2, h3) {
   font-size: 0.9375rem;
   font-weight: 590;
 }
@@ -126,6 +126,49 @@
 .hq-ai-provider .hq-ai-link {
   margin-right: 10px;
   margin-top: 4px;
+}
+.hq-ai-setup {
+  container: provider-setup / inline-size;
+  width: 100%;
+  max-width: 640px;
+}
+.hq-ai-setup .hq-ai-provider-list {
+  margin-top: 0;
+}
+.hq-ai-setup .hq-ai-row {
+  padding: 14px 16px;
+  gap: 12px;
+}
+.hq-ai-selected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--blue);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+.hq-ai-setup :is(.btn, .hq-ai-signin, .hq-ai-link) {
+  min-height: 44px;
+}
+.hq-ai-setup .hq-ai-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 0;
+}
+@container provider-setup (max-width: 590px) {
+  .hq-ai-setup .hq-ai-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .hq-ai-setup .hq-ai-row > .hq-ai-row-controls {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+@container provider-setup (max-width: 360px) {
+  .hq-ai-setup .hq-ai-row > .hq-ai-row-controls {
+    grid-column: 1/-1;
+  }
 }
 
 /* Chat header, provider menu and quick prompts */

@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { readBackup } from '../src/validation'
 import { empty } from '../src/sample'
 import type { Data } from '../src/types'
+import { sampleWorkspace } from './sampleWorkspace'
+
+test.use({ storageState: sampleWorkspace() })
 
 const key = 'headquarters.workspace.v1'
 const raw = (page: Page) => page.evaluate((k) => localStorage.getItem(k), key)
@@ -270,6 +273,10 @@ test('a workspace only in memory remains usable with browser storage disabled', 
       },
     })
   })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('only in this tab')
+  await button(page, 'Skip setup').click()
+  await expect(button(page, 'Skip setup')).toHaveCount(0)
   await open(page, 'notes')
   await button(page, 'Add note').click()
   await modal(page).getByLabel('Title').fill('Only here')

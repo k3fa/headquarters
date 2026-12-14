@@ -259,9 +259,7 @@ export function useLinkedFiles() {
       <span>
         <b>{available ? 'Link a file' : 'Import a copy'}</b>
         <small>
-          {available
-            ? 'Read changes on this device when you refresh.'
-            : 'File linking is unavailable in this browser.'}
+          {available ? 'Read changes on this device when you refresh.' : 'File linking isn’t available here.'}
         </small>
       </span>
       <ChevronRight />
@@ -299,5 +297,5 @@ export function useLinkedFiles() {
       {action && <FileDialog {...{ action, pending, error, close, choose, confirm }} />}
     </>
   )
-  return { button, list }
+  return { button, list, available }
 }

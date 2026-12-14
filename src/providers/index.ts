@@ -1,3 +1,4 @@
+import { isMacApp } from '../desktop.ts'
 /** Personal, interactive, text-only connections. No fallback between providers. */
 export type ProviderId = 'chatgpt' | 'openrouter' | 'ollama'
 export type ChatMessage = { role: 'user' | 'assistant' | 'system'; content: string }
@@ -32,7 +33,7 @@ const explanations = {
   signed_out: 'Sign in again to continue.',
   account_changed: 'The active ChatGPT account changed. Check your selected account before sending.',
   login_cancelled: 'Sign-in was cancelled. No new connection was made.',
-  login_failed: 'Could not verify sign-in. Start again from Connections in the same browser tab.',
+  login_failed: 'Could not verify sign-in. Try connecting again.',
   invalid_client: 'This ChatGPT registration is unavailable. Forget it and connect again.',
   no_revocation:
     'Signed out locally. Remote sign-out was not confirmed. Disconnect Headquarters in ChatGPT settings.',
@@ -86,25 +87,60 @@ function isLoopback() {
   )
 }
 
-async function request(url: string, init: RequestInit, timeout: number, signal?: AbortSignal) {
+// Safari before 17.4 has no AbortSignal.any. Remove listeners as soon as
+// each request ends, especially during the external browser poll loop.
+function combinedSignals(signals: AbortSignal[]) {
+  if (typeof AbortSignal.any === 'function') return { signal: AbortSignal.any(signals), release: () => {} }
+  const controller = new AbortController()
+  function abort() {
+    controller.abort()
+  }
+  for (const source of signals) {
+    if (source.aborted) {
+      abort()
+      break
+    }
+    source.addEventListener('abort', abort, { once: true })
+  }
+  return {
+    signal: controller.signal,
+    release: () => signals.forEach((source) => source.removeEventListener('abort', abort)),
+  }
+}
+
+async function request(
+  url: string,
+  init: RequestInit,
+  timeout: number,
+  signal?: AbortSignal,
+  session?: AbortSignal,
+) {
   const timer = AbortSignal.timeout(timeout)
-  const combined = signal ? AbortSignal.any([timer, signal]) : timer
+  const { signal: combined, release } = combinedSignals([
+    timer,
+    ...(signal ? [signal] : []),
+    ...(session ? [session] : []),
+  ])
   try {
     const response = await fetch(url, {
       ...init,
       signal: combined,
-      credentials: 'omit',
+      credentials: isMacApp() && url.startsWith('/') ? 'same-origin' : 'omit',
       cache: 'no-store',
-      referrerPolicy: 'no-referrer',
+      // WebKit sends Origin: null for same-origin POSTs with no-referrer.
+      // Loopback requests can send the origin only, never the path or query.
+      referrerPolicy: url.startsWith('/') ? 'strict-origin' : 'no-referrer',
       redirect: 'error',
     })
     const json = await response.json().catch(() => null)
     combined.throwIfAborted()
     return { status: response.status, ok: response.ok, json }
   } catch {
-    if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError')
+    if (signal?.aborted || session?.aborted) throw new DOMException('Request cancelled', 'AbortError')
     if (timer.aborted) throw new ProviderError('timeout')
     throw new ProviderError(url.startsWith('/') ? 'offline' : 'unavailable')
+  } finally {
+    release()
   }
 }
 
@@ -193,7 +229,7 @@ async function routerSignIn(path: string) {
 }
 
 /** Hosted providers use full-page OAuth. Ollama discovery is explicit and tab-scoped. */
-export async function connectProvider(provider: ProviderId, accountId?: string) {
+export async function connectProvider(provider: ProviderId, accountId?: string, signal?: AbortSignal) {
   if (provider === 'ollama') {
     const result = await companion('ollama/connect', { previousTicket: ollamaSession?.ticket })
     if (!secureSecret.test(result.ticket) || !Array.isArray(result.models) || !result.models.length) {
@@ -215,8 +251,8 @@ export async function connectProvider(provider: ProviderId, accountId?: string) 
   const signIn =
     provider === 'openrouter'
       ? await routerSignIn(path)
-      : companionSignIn(await companion('connect', { accountId }))
-  beginLogin(provider, signIn, path + loc.search + loc.hash)
+      : companionSignIn(await companion('connect', { accountId }, signal))
+  await beginLogin(provider, signIn, path + loc.search + loc.hash, signal)
 }
 
 function companionSignIn(data: { state: string; binding: string }) {
@@ -226,7 +262,12 @@ function companionSignIn(data: { state: string; binding: string }) {
   return { url, secret: data.binding, state: data.state }
 }
 
-function beginLogin(provider: ProviderId, signIn: { state: string; secret: string; url: URL }, path: string) {
+async function beginLogin(
+  provider: ProviderId,
+  signIn: { state: string; secret: string; url: URL },
+  path: string,
+  signal?: AbortSignal,
+) {
   if (!secureSecret.test(signIn.state) || !secureSecret.test(signIn.secret))
     throw new ProviderError('login_failed')
   const pending: Login = {
@@ -238,9 +279,51 @@ function beginLogin(provider: ProviderId, signIn: { state: string; secret: strin
   }
   try {
     window.sessionStorage.setItem(PENDING, JSON.stringify(pending))
-    window.location.assign(signIn.url.href)
+    if (!isMacApp()) {
+      window.location.assign(signIn.url.href)
+      return
+    }
   } catch {
     throw new ProviderError('storage')
+  }
+  // OAuth runs in the system browser. The Mac window retains the original
+  // sessionStorage even while a provider is open, including the PKCE verifier.
+  let id: string | undefined
+  const deadline = AbortSignal.timeout(LOGIN_LIFETIME)
+  const { signal: cancelled, release } = combinedSignals(signal ? [signal, deadline] : [deadline])
+  try {
+    cancelled.throwIfAborted()
+    const start = await companion(
+      'desktop/start',
+      { provider, state: signIn.state, challenge: signIn.url.searchParams.get('code_challenge') },
+      cancelled,
+    )
+    if (typeof start.id !== 'string' || !secureSecret.test(start.id)) throw new ProviderError('login_failed')
+    id = start.id
+    window.location.assign('/desktop/open/' + id)
+    while (!cancelled.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, 650))
+      cancelled.throwIfAborted()
+      const response = await companion('desktop/poll', { id }, cancelled)
+      if (response.pending) continue
+      if (!response.result) throw new ProviderError('login_failed')
+      cancelled.throwIfAborted()
+      window.location.replace('/?' + new URLSearchParams(response.result))
+      return
+    }
+    throw new ProviderError('timeout')
+  } catch (error) {
+    if (id) void companion('desktop/cancel', { id }).catch(() => {})
+    try {
+      window.sessionStorage.removeItem(PENDING)
+    } catch {
+      /* unavailable */
+    }
+    if (signal?.aborted) throw new ProviderError('login_cancelled')
+    if (deadline.aborted) throw new ProviderError('timeout')
+    throw error
+  } finally {
+    release()
   }
 }
 
@@ -254,7 +337,11 @@ function consumeLogin() {
   }
 }
 
-async function completeLogin(query: URLSearchParams): Promise<ProviderId | null> {
+async function completeLogin(
+  query: URLSearchParams,
+  signal?: AbortSignal,
+  onRetry?: () => void,
+): Promise<ProviderId | null> {
   const generation = routerGeneration
   // Remove OAuth parameters synchronously before any exchange or external links.
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash)
@@ -278,7 +365,8 @@ async function completeLogin(query: URLSearchParams): Promise<ProviderId | null>
       throw new ProviderError('login_failed')
     const result = await companion('finish', { state: login.state, binding: login.secret })
     if (result.retry) {
-      beginLogin('chatgpt', companionSignIn(result.retry), login.path)
+      onRetry?.()
+      await beginLogin('chatgpt', companionSignIn(result.retry), login.path, signal)
       return null
     }
     observedAccount = result.accountId
@@ -315,7 +403,7 @@ async function completeLogin(query: URLSearchParams): Promise<ProviderId | null>
 }
 
 /** Invoke on initial app mount, before routing. Safe to call twice under StrictMode. */
-export function finishProviderLogin(): Promise<ProviderId | null> {
+export function finishProviderLogin(signal?: AbortSignal, onRetry?: () => void): Promise<ProviderId | null> {
   if (completing) return completing
   const query = new URLSearchParams(window.location.search)
   if (!query.has(CALLBACK) && !query.has('code') && !query.has('error')) {
@@ -327,7 +415,7 @@ export function finishProviderLogin(): Promise<ProviderId | null> {
     }
     return Promise.resolve(null)
   }
-  completing = completeLogin(query).finally(() => {
+  completing = completeLogin(query, signal, onRetry).finally(() => {
     completing = undefined
   })
   return completing
@@ -427,7 +515,8 @@ async function askRouter(messages: ChatMessage[], signal?: AbortSignal, model?: 
       }),
     },
     120_000,
-    signal ? AbortSignal.any([signal, routerAbort.signal]) : routerAbort.signal,
+    signal,
+    routerAbort.signal,
   )
   if (routerKey !== key) throw new ProviderError('signed_out')
   // A provider may return a string error identifier (or no body at all).

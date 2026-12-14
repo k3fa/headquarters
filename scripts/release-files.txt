@@ -1,3 +1,4 @@
+.codex/environments/environment.toml
 .gitattributes
 .gitignore
 .prettierrc.json
@@ -6,11 +7,14 @@ START HERE.txt
 companion/README.md
 companion/accounts.mjs
 companion/check-install.cjs
+companion/desktop.mjs
 companion/ollama.mjs
 companion/openai.mjs
 companion/server.mjs
 companion/test/browser.test.mjs
 companion/test/chromium.smoke.mjs
+companion/test/desktop.smoke.mjs
+companion/test/desktop.test.mjs
 companion/test/fixture.mjs
 companion/test/launchers.test.mjs
 companion/test/local-daemon.mjs
@@ -21,6 +25,13 @@ index.html
 launchers/Start Headquarters.cmd
 launchers/Start Headquarters.command
 launchers/Start Headquarters.sh
+mac/README.md
+mac/bundle.py
+mac/cross.py
+mac/dev.py
+mac/icon.mjs
+mac/main.m
+mac/platform.h
 package-lock.json
 package.json
 playwright.config.ts
@@ -38,6 +49,7 @@ public/manifest.webmanifest
 public/openrouter.svg
 public/source-serif.woff2
 public/sourceserif4-OFL.txt
+script/build_and_run.sh
 scripts/build-sw.mjs
 scripts/capture.mjs
 scripts/live-local.mjs
@@ -50,6 +62,7 @@ src/DataTools.tsx
 src/Install.tsx
 src/LinkedFiles.tsx
 src/Search.tsx
+src/Setup.tsx
 src/assistant/ChatPage.tsx
 src/assistant/Connections.tsx
 src/assistant/Pickers.tsx
@@ -69,8 +82,10 @@ src/calendar.worker.ts
 src/calendarImport.ts
 src/calendarRecurrence.ts
 src/calendarTime.ts
+src/desktop.ts
 src/feed/Attention.tsx
 src/feed/Feed.tsx
+src/feed/FeedPreferences.tsx
 src/feed/PostDetail.tsx
 src/feed/PostEditor.tsx
 src/feed/Updates.tsx
@@ -103,6 +118,7 @@ src/providers/index.ts
 src/recordConflict.tsx
 src/sample.ts
 src/searchKey.ts
+src/setup.css
 src/store.tsx
 src/style.css
 src/textSlice.ts
@@ -142,14 +158,17 @@ tests/large-plan.test.ts
 tests/links.spec.ts
 tests/links.test.ts
 tests/offline.spec.ts
+tests/onboarding.spec.ts
 tests/plan-recovery.spec.ts
 tests/plan.spec.ts
 tests/plan.test.ts
 tests/provider-lifecycle.spec.ts
 tests/recovery.spec.ts
 tests/release_test.py
+tests/sampleWorkspace.ts
 tests/search-unicode.spec.ts
 tests/search-unicode.test.ts
+tests/setup-provider.spec.ts
 tests/shell.spec.ts
 tests/unicode-cuts.spec.ts
 tests/unicode-cuts.test.ts

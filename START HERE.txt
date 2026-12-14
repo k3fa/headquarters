@@ -1,5 +1,9 @@
 Headquarters
-Personal daily planner and AI workspace · Prototype 0.2.5
+Personal daily planner and AI workspace · Prototype 0.3.0
+
+If your Mac download extracted to Headquarters.app, drag it to Applications and open it. It runs without Terminal. To quit, press Command-Q. This private beta is ad hoc signed and has not been notarized by Apple. Respect any system security warnings.
+
+For the portable edition and the Windows and Linux packages, follow these steps.
 
 1. Extract the entire folder before launching. Packages with a runtime folder include Node.js. The smaller portable edition needs Node.js 22.18 or newer from https://nodejs.org.
 
@@ -11,17 +15,17 @@ Personal daily planner and AI workspace · Prototype 0.2.5
 
    node companion/server.mjs --open
 
-3. Explore the fictional sample, then choose Settings → Start fresh before entering your own information. This replaces everything in that browser workspace. Use Settings → Export backup first to keep your edits.
+3. Set up your local profile or choose Skip setup. New workspaces start empty. If moving from another installation, export a backup there first and choose Restore backup on the first screen. Revisit setup in Settings. Creating a Headquarters account is unnecessary.
 
 4. Choose Connections. For an eligible ChatGPT plan, select Continue with ChatGPT and review the permissions on OpenAI’s site. OpenRouter has separate billing. Ollama uses compatible local models you install yourself. Local planner works without an account or model and uses fixed planning rules.
 
-5. Add tasks and events using New. Add notes or import a calendar in Connections. Try “Find time to focus” in AI chat. Check the context before sending anything to a provider. Review suggested changes before applying them.
+5. Choose which feed categories to prioritize and add an entry or a copy of a note. Add tasks and events using New. Add notes or import a calendar in Connections. Try “Find time to focus” in AI chat. Check the context before sending anything to a provider. Review suggested changes before applying them.
 
 6. To reschedule an existing task, choose it under Add context in AI chat and use the full title. For example, “Move Water the basil to Friday at 2 PM”. Check both the current and proposed time. To finish it later, ask “Mark Water the basil as done”. You can also choose Calendar → Export to take your events to another app.
 
 Privacy and data
 
-Workspace data and history live in this browser profile, in plain text. There is no cloud sync. Clearing site data deletes the workspace. The web app and local app have separate workspaces. Use Settings → Export backup and Restore backup to transfer records. Backups include chat history. Keep them private. Encrypted export is selected by default. Choose a strong, unique passphrase with at least 12 non-space characters and save it separately. Headquarters cannot recover it. Plain JSON backups and calendar exports can be read by anyone with the file.
+Workspace data and history live in this browser profile, in plain text. There is no cloud sync. Clearing site data deletes the workspace. The web app, local browser and native Mac app have separate workspaces. Use Settings → Export backup and Restore backup to transfer records. Backups include chat history. Keep them private. Encrypted export is selected by default. Choose a strong, unique passphrase with at least 12 non-space characters and save it separately. Headquarters cannot recover it. Plain JSON backups and calendar exports can be read by anyone with the file.
 
 Only use the desktop companion on a trusted single-user computer. The ChatGPT sign-in session is stored outside the app in the account’s home folder. To remove it, forget the account in Connections. Clearing the workspace does not disconnect a provider. Revoke any unused keys at OpenRouter. Read companion/README.md for credential storage, terms, and limits.
 
