@@ -1,5 +1,9 @@
 # Headquarters
 
+**[Download Headquarters for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.2.5)** · Private beta
+
+Choose your device in the download table. GitHub’s green **Code** button downloads the source for developers. On a Mac, check **Apple menu → About This Mac** for Apple silicon or Intel. The bundled runtime needs macOS 13.5 or later. The launchers are unsigned, and native Mac and Windows startup and live AI sign-in still need testing.
+
 Headquarters is a local-first daily workspace for one person. It combines a planner, an editable brief and a chat that proposes changes for review. It comes with fictional sample records so the first launch works offline. Use **Settings → Start fresh** before entering personal data.
 
 ## Get started
@@ -87,6 +91,8 @@ node companion/server.mjs --open
 In another terminal, run `npm run e2e` with Chromium installed. Set HQ_BROWSER if the browser is outside the default location. The provider smoke tests use stubbed endpoints and temporary data. Run `HQ_DIST_SMOKE=1 CHROMIUM_PATH=/usr/bin/chromium node --test companion/test/chromium.smoke.mjs` on Linux. Live sign-in, eligibility and billing require a provider account. For an optional real local test with a model you have already installed, use `HQ_MODEL=qwen2.5:1.5b node scripts/live-local.mjs`. It opens an isolated sample workspace and checks a proposed task using the actual local model. Set `HQ_REVIEW_EDITS=1` as well to check a reviewed reschedule and completion with that same model. Results can vary.
 
 ## Rebuilding the downloads
+
+To reproduce the 0.2.5 downloads, start from the [v0.2.5 source tag](https://github.com/k3fa/headquarters/tree/v0.2.5). This branch includes updated installation notes. The ZIPs include the README from the tag.
 
 Run `npm ci` with the supplied lockfile, then run the following commands with Node.js 24 LTS, npm and Python 3.10 or later. The release checks also need Chromium.
 
