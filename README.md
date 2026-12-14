@@ -1,5 +1,9 @@
 # Headquarters
 
+**[Download Headquarters for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.3.0)** · Private beta
+
+Choose your device in the release table. On a Mac, download the ZIP for your chip to get **Headquarters.app**. The [v0.3.0 source tag](https://github.com/k3fa/headquarters/tree/v0.3.0) matches the source inside the verified builds.
+
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
