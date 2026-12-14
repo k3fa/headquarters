@@ -1,5 +1,9 @@
 # Headquarters
 
+**[Download Headquarters for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.4.1)** · Private beta
+
+Choose your device in the release table. The Mac app can now import events from Apple Calendar and selected messages from Apple Mail, and verify future updates in Settings. The [v0.4.1 source tag](https://github.com/k3fa/headquarters/tree/v0.4.1) matches the source included in the downloads.
+
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
