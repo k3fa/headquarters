@@ -242,6 +242,28 @@
   flex-shrink: 0;
   text-overflow: ellipsis;
 }
+.planning-week-preview {
+  position: fixed;
+  z-index: 15;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--elevation);
+  font-size: 14px;
+}
+.planning-week-preview span {
+  color: var(--muted);
+  font-size: 13px;
+}
 .planning-grid-timing {
   font-weight: 450;
   font-size: 12px;

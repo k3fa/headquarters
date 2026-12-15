@@ -9,8 +9,9 @@ const now = day + 'T12:00:00.000Z'
 
 test.use({ timezoneId: 'UTC' })
 
-async function openWorkspace(page: Page, route: string, data?: Data) {
-  await page.clock.setFixedTime(new Date(now))
+async function openWorkspace(page: Page, route: string, data?: Data, runningClock = false) {
+  if (runningClock) await page.clock.install({ time: new Date(now) })
+  else await page.clock.setFixedTime(new Date(now))
   if (data)
     await page.addInitScript((snapshot) => {
       const key = 'headquarters.workspace.v1'
@@ -285,6 +286,33 @@ test('Comment drafts stay local and submitted comments can be edited, deleted an
   await expect(main.getByRole('article')).toHaveCount(1)
 })
 
+test('Attention updates on the live clock and on focus without editing the workspace', async ({ page }) => {
+  const data = empty()
+  data.events = ['12:45', '13:00'].map((time, i) => ({
+    id: 'live' + i,
+    title: 'Session ' + i,
+    time,
+    date: day,
+    duration: 30,
+    location: '',
+    notes: '',
+    color: 'blue',
+  }))
+  await openWorkspace(page, 'brief', data, true)
+  const needs = page.getByRole('region', { name: 'Needs attention' })
+  await expect(needs).toContainText('1:00 PM')
+  await page.clock.fastForward(61 * 60 * 1000)
+  await expect(needs).toContainText('In progress')
+  await needs.getByRole('button', { name: /view all/i }).click()
+  const main = page.getByRole('main')
+  await expect(main).toContainText('In progress')
+  await expect(main.getByRole('button', { name: '12:45 PM · Session 0' })).toBeVisible()
+  await page.clock.setSystemTime(new Date(day + 'T13:15:00Z'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(main).toContainText('You’re caught up for today')
+  await expect(main).not.toContainText('Session 0')
+})
+
 test('Attention opens source editors, persists dismissal and resolves conflicts after a schedule change', async ({
   page,
 }) => {
@@ -302,7 +330,7 @@ test('Attention opens source editors, persists dismissal and resolves conflicts 
       url: '',
     },
   ]
-  data.events = ['09:00', '09:15'].map((time, i) => ({
+  data.events = ['13:00', '13:15'].map((time, i) => ({
     id: 'e' + i,
     title: 'Review ' + i,
     date: day,
@@ -330,8 +358,8 @@ test('Attention opens source editors, persists dismissal and resolves conflicts 
   await dialog.getByLabel('Status').selectOption('Done')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(main).not.toContainText('Overdue task')
-  await main.getByRole('button', { name: /9:15 AM · Review 1/ }).click()
-  await dialog.getByLabel('Start time').fill('09:30')
+  await main.getByRole('button', { name: /1:15 PM · Review 1/ }).click()
+  await dialog.getByLabel('Start time').fill('13:30')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(main).toContainText('You’re caught up for today')
 })
@@ -497,4 +525,39 @@ test('a pending post deletion cannot discard new comments from another tab', asy
   await dialog.getByRole('button', { name: 'Review changes' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Another addition')).toBeVisible()
+})
+
+test('an overlap ending between clock ticks clears on the minute in both the brief and a fresh local reply', async ({
+  page,
+}) => {
+  const data = empty()
+  data.events = ['11:31', '11:55'].map((time, i) => ({
+    id: 'studio' + i,
+    title: 'Workshop ' + i,
+    date: day,
+    time,
+    duration: 30,
+    location: '',
+    notes: '',
+    color: 'blue',
+  }))
+  await page.clock.install({ time: new Date(now) })
+  // Open the workspace with 12 seconds left in the overlap. A timer
+  // relative to startup would leave stale results for another 18 seconds.
+  await page.clock.pauseAt(new Date(day + 'T12:00:48Z'))
+  await page.addInitScript(
+    (workspace) => localStorage.setItem('headquarters.workspace.v1', JSON.stringify(workspace)),
+    data,
+  )
+  await page.goto('/#/brief')
+  const needs = page.getByRole('region', { name: 'Needs attention' })
+  await expect(needs).toContainText('Workshop 0 / Workshop 1')
+  await page.clock.runFor(12000)
+  await expect(needs).toContainText('You’re caught up for today')
+  await page.clock.resume()
+  await page.goto('/#/chat')
+  await page.getByRole('button', { name: 'What needs attention?', exact: true }).click()
+  const reply = page.getByRole('log')
+  await expect(reply).toContainText('Calendar checks cover ongoing and upcoming conflicts today.')
+  await expect(reply).not.toContainText('Workshop 0')
 })

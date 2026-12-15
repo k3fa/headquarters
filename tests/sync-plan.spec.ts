@@ -134,7 +134,15 @@ test('every calendar view opens synced events read-only and the workspace export
     await button(page, name).click()
     const row = page.getByRole('button', { name: /Design workshop.*Activities · Read only/ })
     await expect(row).toHaveCount(1)
+    if (name === 'Week') {
+      await row.hover()
+      const preview = page.locator('.planning-week-preview')
+      await expect(preview).toContainText('Design workshop')
+      await expect(preview).toContainText('10:00 AM – 11:00 AM')
+      await expect(preview).toContainText('Activities · Read only')
+    }
     await row.click()
+    await expect(page.locator('.planning-week-preview')).toHaveCount(0)
     await expect(page.getByRole('dialog')).toContainText('Design workshop')
     await expect(page.getByRole('dialog', { name: 'Edit event' })).toHaveCount(0)
     await page.keyboard.press('Escape')

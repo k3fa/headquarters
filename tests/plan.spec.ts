@@ -192,9 +192,20 @@ test('empty workspace gives usable paths for adding and filtering work', async (
   await expect(editorField(page, 'Title')).toBeFocused()
   await button(page, 'Cancel').click()
   await button(page, 'View work plan').click()
-  await button(page, 'Waiting').click()
-  await expect(page.getByText('No matching tasks')).toBeVisible()
-  await button(page, 'Clear filters').click()
+  const blank = page.locator('.planning-blank')
+  await expect(blank).toContainText('No tasks yet')
+  for (const [filter, message] of [
+    ['Today', 'No tasks for today'],
+    ['Upcoming', 'No tasks in the next 7 days'],
+    ['Waiting', 'No waiting tasks'],
+    ['Done', 'No completed tasks'],
+  ]) {
+    await button(page, filter).click()
+    await expect(blank).toContainText(message)
+    await button(page, 'Clear filters').click()
+    await expect(button(page, 'All')).toHaveAttribute('aria-pressed', 'true')
+    await expect(blank).toContainText('No tasks yet')
+  }
   await button(page, 'Add task').click()
   await expect(editorField(page, 'Title')).toBeFocused()
 })
@@ -491,4 +502,195 @@ test('export controls remain accessible with a short dark phone viewport and lar
   await expect(dialog(page).getByRole('radio', { name: /All events/ })).toBeChecked()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Export calendar')).toBeFocused()
+})
+
+const longName = 'Community open studio, early access and check-in for the neighborhood art workshop'
+async function openCrowdedWeek(page: Page) {
+  const data = empty()
+  data.events = ['09:00', '09:15', '09:30'].map((time, i) => ({
+    id: 'session-' + i,
+    date: '2026-12-14',
+    time,
+    duration: 60,
+    color: 'blue',
+    location: '',
+    notes: '',
+    title: i === 0 ? longName : 'Session ' + i,
+  }))
+  data.events.push({
+    ...data.events[0],
+    id: 'night',
+    title: 'Night shift',
+    date: '2026-12-20',
+    time: '23:30',
+  })
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem('headquarters.workspace.v1', JSON.stringify(snapshot)),
+    data,
+  )
+  await page.goto('/#/calendar/week/2026-12-14')
+  return page.getByRole('button', { name: /Community open studio/ })
+}
+
+async function expectEditorActions(page: Page, names = ['Delete', 'Cancel', 'Save']) {
+  const modal = dialog(page)
+  const footer = modal.locator('.planning-editor-actions')
+  await expect(footer.getByRole('button')).toHaveText(names)
+  // A Playwright click can scroll a clipped action into view, masking the bug.
+  // Measure the actual rectangles and hit targets before clicking anything.
+  expect(
+    await modal.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return [...el.querySelectorAll('.planning-editor-actions button')].every((action) => {
+        const rect = action.getBoundingClientRect()
+        return (
+          rect.top >= Math.max(0, box.top) + 4 &&
+          rect.bottom <= Math.min(innerHeight, box.bottom) - 4 &&
+          rect.left >= box.left + 4 &&
+          rect.right <= box.right - 4 &&
+          action.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3))
+        )
+      })
+    }),
+  ).toBe(true)
+  await assertFits(page)
+}
+
+for (const [width, height] of [
+  [1024, 640],
+  [980, 548],
+  [390, 640],
+  [320, 568],
+]) {
+  test(
+    'event editor keeps actions visible during scroll and validation at ' + width + '×' + height,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      const trigger = await openCrowdedWeek(page)
+      await trigger.click()
+      await expect(dialog(page)).toHaveAccessibleName('Edit event')
+      await expectEditorActions(page)
+      const fields = dialog(page).locator('.form-grid')
+      await fields.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      expect(await fields.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      const notes = dialog(page).getByRole('textbox', { name: 'Notes', exact: true })
+      await notes.fill('Saved after scrolling')
+      await expectEditorActions(page)
+      await page.keyboard.press('Tab')
+      await expect(button(page, 'Delete')).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(notes).toBeFocused()
+      const title = dialog(page).getByRole('textbox', { name: 'Title', exact: true })
+      await title.fill('')
+      await button(page, 'Save').click()
+      await expect(title).toBeFocused()
+      await expect(dialog(page).getByRole('alert')).toHaveText('Enter an event title.')
+      await expectEditorActions(page)
+      await title.fill(longName)
+      await button(page, 'Save').click()
+      await trigger.click()
+      await expect(notes).toHaveValue('Saved after scrolling')
+      await button(page, 'Cancel').click()
+      await button(page, 'Event').click()
+      await expectEditorActions(page, ['Cancel', 'Save'])
+      await page.keyboard.press('Escape')
+      await expect(dialog(page)).toHaveCount(0)
+    },
+  )
+}
+
+test('Week previews keep the full title and range available without changing direct event activation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 })
+  const trigger = await openCrowdedWeek(page)
+  const preview = page.locator('.planning-week-preview')
+  await expect(trigger).toHaveAccessibleName(longName + ' 9:00 AM – 10:00 AM')
+  await trigger.hover()
+  await expect(preview).toContainText(longName)
+  await expect(preview).toContainText('9:00 AM – 10:00 AM')
+  await preview.hover()
+  await page.waitForTimeout(220)
+  await expect(preview).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  await page.mouse.move(5, 5)
+  await page.locator('[data-planning-slot="8"]').focus()
+  await page.keyboard.press('Tab')
+  await expect(trigger).toBeFocused()
+  await expect(preview).toContainText(longName)
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toHaveAccessibleName('Edit event')
+  await expect(preview).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(dialog(page)).toHaveAccessibleName('Edit event')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await expect(preview).toContainText('Session 1')
+  await page.locator('.planning-time-grid').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await expect(preview).toHaveCount(0)
+  const last = page.getByRole('button', { name: /Night shift/ })
+  await last.hover()
+  await expect(preview).toContainText('Sun, Dec 20, 11:30 PM – Mon, Dec 21, 12:30 AM')
+  expect(
+    await preview.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return (
+        box.top >= 12 &&
+        box.left >= 12 &&
+        box.bottom <= innerHeight - 12 &&
+        box.right <= innerWidth - 12 &&
+        el.clientWidth >= el.scrollWidth
+      )
+    }),
+  ).toBe(true)
+})
+
+test.describe('touch calendar', () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 640 } })
+  test('one tap opens a long event without a hover step', async ({ page }) => {
+    const trigger = await openCrowdedWeek(page)
+    await trigger.tap()
+    await expect(dialog(page)).toHaveAccessibleName('Edit event')
+    await expect(dialog(page).getByText(longName, { exact: true })).toBeVisible()
+    await expect(editorField(page, 'Start time')).toHaveValue('09:00')
+    await expect(editorField(page, 'End time')).toHaveValue('10:00')
+    await expect(page.locator('.planning-week-preview')).toHaveCount(0)
+    await expectEditorActions(page)
+  })
+})
+
+test('a tall scrolled Week event stays clickable under a long preview', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 })
+  const data = empty()
+  data.events = [
+    {
+      ...exportedEvent,
+      title: 'Tall workshop ' + 'Sculpture, sketching and model making. '.repeat(5),
+      time: '08:00',
+      duration: 540,
+    },
+  ]
+  await page.addInitScript(
+    (snapshot) => localStorage.setItem('headquarters.workspace.v1', JSON.stringify(snapshot)),
+    data,
+  )
+  await page.goto('/#/calendar/week/2026-12-14')
+  const strip = page.getByRole('button', { name: /Tall workshop/ })
+  await page.locator('.planning-time-grid').evaluate((el) => (el.scrollTop = 840))
+  const point = await strip.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const grid = el.closest('.planning-time-grid')!.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: Math.min(r.bottom - 25, grid.bottom - 48, innerHeight - 50) }
+  })
+  await page.mouse.move(point.x, point.y)
+  await expect(page.locator('.planning-week-preview')).toContainText('Tall workshop')
+  expect(await strip.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), point)).toBe(
+    true,
+  )
+  await page.mouse.click(point.x, point.y)
+  await expect(dialog(page)).toHaveAccessibleName('Edit event')
+  await expectEditorActions(page)
 })

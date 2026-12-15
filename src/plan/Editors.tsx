@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useRecordConflict } from '../recordConflict'
 import { useHQ } from '../store'
 import type { Color, HQEvent, Modal, Task } from '../types'
@@ -291,6 +291,28 @@ function lengthOf(draft: EventDraft) {
   return eventDuration(draft.date, draft.time, draft.endDate, draft.endTime, draft.allDay)
 }
 
+// A narrow touch screen has no hover preview. Keep the ordinary single-line
+// title control and show the full value only when the input cannot fit it.
+function EventTitle({ title, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { title: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [clipped, setClipped] = useState(false)
+  useLayoutEffect(() => {
+    const field = input.current!
+    const measure = () => setClipped(field.scrollWidth > field.clientWidth + 1)
+    const observer = new ResizeObserver(measure)
+    observer.observe(field)
+    measure()
+    return () => observer.disconnect()
+  }, [title])
+  return (
+    <label className="field full">
+      Title
+      <input ref={input} value={title} {...props} />
+      {clipped && <small aria-hidden="true">{title}</small>}
+    </label>
+  )
+}
+
 export function EventEditor() {
   const { data, today, now, page, target, go, update, toast, modal, close } = useHQ()
   const event = data.events.find((item) => item.id === modal?.id)
@@ -400,18 +422,15 @@ export function EventEditor() {
 
   return (
     <Dialog title={modal?.id ? 'Edit event' : 'New event'} onClose={conflict.dismiss}>
-      <form className="planning-editor" onSubmit={save} noValidate onChange={clear}>
+      <form className="planning-editor planning-event-editor" onSubmit={save} noValidate onChange={clear}>
         <div className="form-grid">
-          <label className="field full">
-            Title
-            <input
-              {...fieldProps('title')}
-              required
-              maxLength={240}
-              value={draft.title}
-              onChange={(e) => patch({ title: e.target.value })}
-            />
-          </label>
+          <EventTitle
+            {...fieldProps('title')}
+            required
+            maxLength={240}
+            title={draft.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
           <label className="planning-checkbox full">
             <input type="checkbox" checked={draft.allDay} onChange={(e) => toggleAllDay(e.target.checked)} />
             All day

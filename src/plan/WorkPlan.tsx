@@ -16,6 +16,13 @@ const filters: Record<TaskFilter, string> = {
   waiting: 'Waiting',
   done: 'Done',
 }
+const emptyLabels: Record<TaskFilter, string> = {
+  all: 'No tasks yet',
+  today: 'No tasks for today',
+  next: 'No tasks in the next 7 days',
+  waiting: 'No waiting tasks',
+  done: 'No completed tasks',
+}
 const headings: Record<TaskGroup, string> = {
   today: 'Today',
   next: 'Next 7 days',
@@ -183,21 +190,16 @@ export function WorkPlan() {
         ))}
         {!shown.length && !suggestions && (
           <div className="planning-blank">
+            <span>{emptyLabels[filter]}</span>
             {filter === 'all' ? (
-              <>
-                <span>No tasks for today</span>
-                <button type="button" className="btn" onClick={addTask}>
-                  <Plus size={16} aria-hidden="true" />
-                  Add task
-                </button>
-              </>
+              <button type="button" className="btn" onClick={addTask}>
+                <Plus size={16} aria-hidden="true" />
+                Add task
+              </button>
             ) : (
-              <>
-                <span>No matching tasks</span>
-                <button type="button" className="btn" onClick={() => go('plan', 'all')}>
-                  Clear filters
-                </button>
-              </>
+              <button type="button" className="btn" onClick={() => go('plan', 'all')}>
+                Clear filters
+              </button>
             )}
           </div>
         )}

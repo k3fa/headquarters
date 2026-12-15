@@ -1,9 +1,11 @@
 Headquarters
-Personal daily planner and AI workspace · Beta 0.5.2
+Personal daily planner and AI workspace · Beta 0.5.3
 
 If your Mac download extracted to Headquarters.app, drag it to Applications and open it. It runs without Terminal. To quit, press Command-Q. This beta is ad hoc signed and has not been notarized by Apple. Respect any system security warnings.
 
 Back up your workspace before updating. From 0.4.1, keep this ZIP intact, choose Settings → App updates → Choose update ZIP… and confirm Install and Reopen. From 0.3.0, quit and replace the app in Applications. Starting with 0.5.0, use Headquarters → Check for Updates… to download and verify the matching build automatically.
+
+If updating from 0.5.0, update before using Find accounts. If a previous updater incorrectly asks you to move the app, quit with Command-Q, unzip the matching Mac download and replace Headquarters.app in Applications. Reopen it there and confirm version 0.5.3 (build 503) in Settings.
 
 For the portable edition and the Windows and Linux packages, follow these steps.
 

@@ -49,6 +49,32 @@ test('local day plans and attention use the current workspace without mutating i
   assert.deepEqual(data, snapshot)
 })
 
+test('local attention uses the current minute and only the selected workspace calendar', () => {
+  const data = empty()
+  data.events = [
+    { ...event('2026-12-13', '23:00', 12 * 60), title: 'Overnight' },
+    { ...event(today, '10:00', 45), title: 'Expired' },
+    { ...event(today, '10:30', 90), title: 'Running' },
+    { ...event(today, '12:00', 30), title: 'Adjacent' },
+    { ...event(today, '13:00', 60), title: 'Later' },
+    { ...event(today, '13:15', 60), title: 'Review' },
+    { ...event(today, '', 1440, true), title: 'All day' },
+  ]
+  const query = 'What needs attention?'
+  const calendar = localReply(query, data, now, { sources: ['calendar'], noteIds: [] })
+  assert.equal(
+    calendar.content,
+    'Calendar conflicts remaining today\n• Overnight overlaps Running\n• Later overlaps Review',
+  )
+  assert.deepEqual(calendar.actions, [])
+  const none = 'I found no items needing attention in the selected context.'
+  assert.equal(localReply(query, data, now, { sources: ['tasks'], noteIds: [] }).content, none)
+  assert.equal(
+    localReply(query, data, new Date(2026, 11, 14, 14)).content,
+    none + ' Calendar checks cover ongoing and upcoming conflicts today.',
+  )
+})
+
 test('focus windows respect intersecting appointments, multi-day entries and task times', () => {
   assert.deepEqual(ask('Find time to focus').actions, [
     { type: 'event', title: 'Focus time', date: today, time: '12:00', duration: 45 },
@@ -567,4 +593,37 @@ test('a restored pending change can be discarded but cannot be authorized by its
   assert.equal(settleProposal(restored, 'chat', 1, review.actions, false, noNewIds, now), true)
   assert.deepEqual(restored.tasks, data.tasks)
   assert.equal(restored.chats[0].messages[1].proposal?.state, 'discarded')
+})
+
+test('calendar conflict questions honor the requested civil day without mixing in unrelated records', () => {
+  const data = empty()
+  data.events = [
+    { ...event(today, '09:00', 60), title: 'Earlier' },
+    { ...event(today, '09:30', 60), title: 'Finished' },
+    { ...event(today, '23:45', 60), title: 'Overnight' },
+    { ...event('2026-12-15', '00:05', 60), title: 'Next morning' },
+  ]
+  const query = (prompt: string) => localReply(prompt, data, now).content
+  assert.equal(
+    query('Do I have calendar conflicts?'),
+    'I found no ongoing or upcoming calendar conflicts today in the selected context.',
+  )
+  assert.equal(
+    query('Calendar conflicts tomorrow?'),
+    'Calendar conflicts for Tuesday, December 15\n• Overnight overlaps Next morning',
+  )
+  assert.match(query('What are tomorrow’s conflicts?'), /Overnight overlaps Next morning/)
+  assert.equal(
+    query('Conflicts on 2026-12-16?'),
+    'I found no calendar conflicts for Wednesday, December 16 in the selected context.',
+  )
+  assert.match(query('Calendar conflicts for today and tomorrow?'), /one day at a time/)
+  assert.match(query('Calendar conflicts next week?'), /one day at a time/)
+  assert.equal(query('Check for conflicts'), query('Do I have calendar conflicts?'))
+  assert.match(query('Calendar conflicts on a holiday?'), /one day at a time/)
+  assert.equal(localReply('Find time to focus without conflicts', data, now).actions[0]?.type, 'event')
+  assert.equal(
+    localReply('Conflicts tomorrow?', data, now, { sources: ['tasks'], noteIds: [] }).content,
+    'Choose Calendar in Context so I can check for conflicts.',
+  )
 })

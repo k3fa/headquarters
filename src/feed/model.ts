@@ -1,7 +1,7 @@
 import type { Activity, Data, HQEvent, Note, Post } from '../types'
 import { addDays, dateKey, pageNames, uid } from '../utils'
 import { searchKey } from '../searchKey'
-import { eventInterval, eventsOn, isOverdue } from '../plan/logic'
+import { isOverdue, remainingConflicts, timedSlotsOn, timeOf } from '../plan/logic'
 
 export const feedTabs = ['For you', 'Latest', 'Saved'] as const
 export const categories = ['Personal', 'Projects', 'Interests'] as const
@@ -161,7 +161,8 @@ export function byDay(activities: Activity[]) {
 
 export type AttentionReason = 'Overdue' | 'Schedule conflict' | 'Due today' | 'Waiting'
 type AttentionLink =
-  { kind: 'task' | 'projects' | 'leadership'; id: string } | { kind: 'calendar'; events: HQEvent[] }
+  | { kind: 'task' | 'projects' | 'leadership'; id: string }
+  | { kind: 'calendar'; events: HQEvent[]; inProgress: boolean }
 
 export type AttentionItem = {
   id: string
@@ -175,43 +176,44 @@ export type AttentionItem = {
 
 type AttentionData = Pick<Data, 'tasks' | 'events' | 'projects' | 'goals' | 'dismissed'>
 
-function conflicts(events: HQEvent[], today: string): AttentionItem[] {
-  const timed = eventsOn(events, today)
-    .filter((event) => !event.allDay)
-    .map((event) => ({ event, ...eventInterval(event, today) }))
-    .filter((slot) => slot.end > 0 && slot.start < 1440 && slot.end > slot.start)
-    .sort((a, b) => a.start - b.start || a.event.id.localeCompare(b.event.id))
+function conflicts(events: HQEvent[], today: string, minute: number): AttentionItem[] {
+  const timed = timedSlotsOn(events, today)
+  const groups = remainingConflicts(timed, minute)
+  if (!groups.length) return []
 
-  // A connected cluster is a single conflict, even if three events overlap.
-  // Adjacent events never conflict. Include overnight events on either day.
-  const items: AttentionItem[] = []
-  for (let i = 0; i < timed.length;) {
-    const start = i
-    let end = timed[i++].end
-    while (i < timed.length && timed[i].start < end) end = Math.max(end, timed[i++].end)
-    if (i === start + 1) continue
-    const group = timed.slice(start, i).map((slot) => slot.event)
-    // Bound the dismissal key even for a large imported calendar.
-    const signature = JSON.stringify(group.map((e) => [e.id, e.date, e.time, e.duration]))
+  // Preserve the original dismissal key when a chain shrinks. Only the
+  // signature uses expired slots. Removing past intervals cannot split a
+  // connected chain, since all surviving earlier starts overlap at minute.
+  const original = new Map<HQEvent, typeof timed>()
+  if (timed.some((slot) => slot.end <= minute)) {
+    for (const chain of remainingConflicts(timed, 0)) {
+      const first = chain.find((slot) => slot.end > minute)
+      if (first) original.set(first.event, chain)
+    }
+  }
+  return groups.map((slots) => {
+    const group = slots.map((slot) => slot.event)
+    const start = Math.max(0, slots[1].start)
+    const identity = original.get(group[0]) ?? slots
+    const signature = JSON.stringify(identity.map(({ event: e }) => [e.id, e.date, e.time, e.duration]))
     let hash = 2166136261
     for (let j = 0; j < signature.length; j++) hash = Math.imul(hash ^ signature.charCodeAt(j), 16777619)
-    items.push({
+    return {
       id: 'conflict/' + today + '/' + hash.toString(36),
       title: group.map((event) => event.title).join(' / '),
       source: 'Calendar',
       date: today,
-      time: group[0].date < today ? '00:00' : group[0].time,
+      time: timeOf(start),
       reason: 'Schedule conflict',
-      link: { kind: 'calendar', events: group },
-    })
-  }
-  return items
+      link: { kind: 'calendar', events: group, inProgress: start <= minute },
+    }
+  })
 }
 
 export const attentionGroups: AttentionReason[] = ['Overdue', 'Schedule conflict', 'Waiting', 'Due today']
 
-export function attentionItems(data: AttentionData, today: string, includeDismissed = false) {
-  const items = conflicts(data.events, today)
+export function attentionItems(data: AttentionData, today: string, includeDismissed = false, minute = 0) {
+  const items = conflicts(data.events, today, minute)
   const coveredTasks = new Set<string>()
   const taskIds = new Set(data.tasks.map((task) => task.id))
   const covered = ({ taskId, done }: { taskId?: string; done: boolean }) =>

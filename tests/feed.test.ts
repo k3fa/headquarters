@@ -226,6 +226,54 @@ test('Attention merges overlapping chains, including overnight events, excluding
   assert.equal(attentionItems({ ...emptyAttention, events: events.reverse() }, today)[0].id, items[0].id)
 })
 
+test('A conflict starts at the second appointment and expires when the overlap ends', () => {
+  const data = {
+    ...emptyAttention,
+    events: [
+      event('early', '09:00', 30),
+      event('late', '09:15', 60),
+      event('adjacent', '10:15', 45),
+      { ...event('all-day', '', 1440), allDay: true },
+      event('tomorrow', '09:00', 45, '2026-03-10'),
+      event('tomorrow too', '09:05', 15, '2026-03-10'),
+    ],
+  }
+  const at = (minute: number) => attentionItems(data, today, false, minute)
+  const future = at(9 * 60 + 14)[0]
+  assert.equal(future.time, '09:15')
+  assert.ok(future.link.kind === 'calendar' && !future.link.inProgress)
+  const ongoing = at(9 * 60 + 15)[0]
+  assert.ok(ongoing.link.kind === 'calendar' && ongoing.link.inProgress)
+  assert.equal(ongoing.id, future.id)
+  assert.deepEqual(at(9 * 60 + 30), [])
+  assert.deepEqual(at(23 * 60 + 59), [])
+})
+
+test('An overnight chain drops finished events and stays dismissed as the overlap changes', () => {
+  const data = {
+    ...emptyAttention,
+    events: [
+      event('ended', '23:50', 30, '2026-03-08'),
+      event('long', '23:30', 120, '2026-03-08'),
+      event('next', '01:00', 60),
+    ],
+  }
+  const first = attentionItems(data, today)[0]
+  assert.equal(first.time, '00:00')
+  assert.ok(first.link.kind === 'calendar' && first.link.inProgress)
+  const dismissed = { ...data, dismissed: [first.id] }
+  assert.deepEqual(attentionItems(dismissed, today, false, 20), [])
+  const next = attentionItems(dismissed, today, true, 20)[0]
+  assert.equal(next.id, first.id)
+  assert.equal(next.time, '01:00')
+  assert.ok(next.link.kind === 'calendar' && !next.link.inProgress)
+  assert.deepEqual(ids(next.link.events), ['long', 'next'])
+  assert.doesNotMatch(JSON.stringify(next), /ended/)
+  assert.deepEqual(attentionItems(dismissed, today, true, 90), [])
+  data.events[2].time = '01:15'
+  assert.equal(attentionItems(dismissed, today, false, 20).length, 1)
+})
+
 test('Updates cover seven local dates while History remains searchable across the whole archive', () => {
   const activity = (id: string, page: Activity['page'], local: string): Activity => ({
     id,

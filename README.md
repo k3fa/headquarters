@@ -1,9 +1,5 @@
 # Headquarters
 
-**[Download Headquarters 0.5.2 for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.5.2)** · Beta
-
-Mac users can connect Mail, Calendar and Drive folders, then see a suggested work plan and feed. The [v0.5.2 source tag](https://github.com/k3fa/headquarters/tree/v0.5.2) matches the source shipped in every download. The Mac beta is ad hoc signed and has not been notarized by Apple.
-
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
@@ -19,9 +15,13 @@ A private, local-first daily workspace with a planner, a personal feed and a cha
 
 ## Updating the Mac app
 
-**If the updater asks you to move an app that’s already in Applications**, export an encrypted backup in Settings. Download the Mac ZIP for your processor from the [0.5.2 release](https://github.com/k3fa/headquarters/releases/tag/v0.5.2). Quit Headquarters with Command-Q. Unzip the download in Finder and drag Headquarters.app into the same Applications folder. Choose **Replace**, open the new copy from Applications and confirm **0.5.2 (build 502)** in **Settings → App updates**.
+**If the updater asks you to move an app that’s already in Applications**, export an encrypted backup in Settings. Download the Mac ZIP for your processor from the [0.5.3 release](https://github.com/k3fa/headquarters/releases/tag/v0.5.3). Quit Headquarters with Command-Q. Unzip the download in Finder and drag Headquarters.app into the same Applications folder. Choose **Replace**, open the new copy from Applications and confirm **0.5.3 (build 503)** in **Settings → App updates**.
 
-Version 0.5.2 separates checks for the installed app, temporary storage and replacement permissions. It includes the 0.5.1 fix for a crash while finding Apple Mail accounts or reading a mailbox. Keep Apple Mail open during discovery and syncing.
+Version 0.5.3 keeps Save, Cancel and Delete visible in short event windows. Hover over a timed event in Week or focus it with the keyboard to see the full title and time range. Press Escape to dismiss the preview. Click, tap or press Enter to open the event. Each Work plan filter now explains its own empty state.
+
+Needs attention and the local planner show ongoing and upcoming overlaps for today. All-day entries and back-to-back meetings do not count as timed conflicts. Ask the local planner for conflicts on a specific other date to check the entire day. Calendar questions respect the selected context. Chat does not read the separate sync cache.
+
+This release retains the 0.5.2 updater repair, which separates checks for the installed app, temporary storage and replacement permissions. It includes the 0.5.1 fix for a crash while finding Apple Mail accounts or reading a mailbox. Keep Apple Mail open during discovery and syncing.
 
 In 0.5.0 and later choose **Headquarters → Check for Updates…** or **Settings → App updates → Check for updates**. The app checks the public GitHub downloads branch over HTTPS. If a newer release is available, Headquarters downloads the Mac build for the installed architecture and verifies its checksum and Ed25519 release signature. Review the version and select **Install and Reopen**. You can cancel before installation. The previous copy is retained for recovery. You can also use **Choose update ZIP…** with an intact, signed download.
 

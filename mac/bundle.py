@@ -85,7 +85,7 @@ def validate_zip(archive, arch, version, files):
         config = plistlib.loads(info)
         if config['CFBundleShortVersionString'] != version or config['CFBundleIdentifier'] != BUNDLE:
             raise ValueError('Bundle identity mismatch')
-        if (config.get('CFBundleVersion') != '502' or
+        if (config.get('CFBundleVersion') != '503' or
                 config.get('NSCalendarsUsageDescription') != CALENDAR_USAGE or
                 config.get('NSCalendarsFullAccessUsageDescription') != CALENDAR_USAGE or
                 config.get('NSAppleEventsUsageDescription') != MAIL_USAGE):
@@ -120,7 +120,7 @@ def make_app(output, arch, version, runtime, files, portable, root, development=
                       CFBundleExecutable='Headquarters', CFBundleIconFile='Headquarters.icns',
                       CFBundleIdentifier=BUNDLE, CFBundleInfoDictionaryVersion='6.0',
                       CFBundleName='Headquarters', CFBundlePackageType='APPL',
-                      CFBundleShortVersionString=version, CFBundleVersion='502',
+                      CFBundleShortVersionString=version, CFBundleVersion='503',
                       NSCalendarsUsageDescription=CALENDAR_USAGE,
                       NSCalendarsFullAccessUsageDescription=CALENDAR_USAGE,
                       NSAppleEventsUsageDescription=MAIL_USAGE,

@@ -183,13 +183,22 @@ export function Store({ children }: { children: ReactNode }) {
       close()
       setRoute(route())
     }
-    const tick = () => setNow(new Date())
-    const interval = setInterval(tick, 30000)
+    // Keep the half-minute cadence aligned with local minute boundaries.
+    // A fixed interval from launch leaves an expired conflict in the brief
+    // while a fresh planner request already sees the next minute.
+    let timer: number
+    const tick = () => {
+      clearTimeout(timer)
+      const current = new Date()
+      setNow(current)
+      timer = window.setTimeout(tick, 30_000 - (current.getTime() % 30_000))
+    }
+    tick()
     addEventListener('hashchange', nav)
     addEventListener('popstate', nav)
     addEventListener('focus', tick)
     return () => {
-      clearInterval(interval)
+      clearTimeout(timer)
       removeEventListener('hashchange', nav)
       removeEventListener('popstate', nav)
       removeEventListener('focus', tick)

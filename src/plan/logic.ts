@@ -53,6 +53,35 @@ export function eventsOn(events: readonly HQEvent[], date: string): HQEvent[] {
     .sort(compareEvents)
 }
 
+export const currentMinute = (now: Date) => now.getHours() * 60 + now.getMinutes()
+
+type TimedSlot = Interval & { event: HQEvent }
+
+/** Timed appointments crossing this civil date, including earlier starts. */
+export function timedSlotsOn(events: readonly HQEvent[], date: string): TimedSlot[] {
+  const slots: TimedSlot[] = []
+  for (const event of events) {
+    if (event.allDay || event.date > date) continue
+    const { start, end } = eventInterval(event, date)
+    if (end > 0 && start < DAY && end > start) slots.push({ event, start, end })
+  }
+  return slots.sort((a, b) => a.start - b.start || a.event.id.localeCompare(b.event.id))
+}
+
+/** Start-sorted slots use half-open intervals. Once either appointment has
+ * ended it cannot keep a conflict alive, even if the other runs much longer. */
+export function remainingConflicts(slots: readonly TimedSlot[], minute: number) {
+  const busy = slots.filter((slot) => slot.end > minute)
+  const groups: TimedSlot[][] = []
+  for (let i = 0; i < busy.length;) {
+    const first = i
+    let end = busy[i++].end
+    while (i < busy.length && busy[i].start < end) end = Math.max(end, busy[i++].end)
+    if (i > first + 1) groups.push(busy.slice(first, i))
+  }
+  return groups
+}
+
 /** Assign events to all visible dates without scanning the entire archive once per day. */
 export function eventsForDates(events: readonly HQEvent[], dates: readonly string[]) {
   const first = dates[0]

@@ -338,6 +338,45 @@
   min-width: 0;
   max-width: 100%;
 }
+/* Only the event fields scroll. Leave the dialog header and editor actions
+   outside that scroller, including when an invalid field receives focus. */
+.hq-dialog[open]:has(.planning-event-editor),
+.hq-dialog .dialog-body:has(> .planning-event-editor),
+.planning-event-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.hq-dialog .dialog-body:has(> .planning-event-editor) {
+  padding: 0;
+}
+.planning-event-editor {
+  --editor-inset: 24px;
+}
+.planning-event-editor > .form-grid {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px var(--editor-inset);
+  scroll-padding: 12px;
+  grid-auto-rows: max-content;
+}
+.planning-event-editor > :is(.planning-error, .field) {
+  margin: 0;
+  padding: 8px var(--editor-inset);
+}
+.planning-event-editor > .planning-editor-actions {
+  flex: none;
+  margin: 0;
+  padding: 14px var(--editor-inset);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 639px) {
+  .planning-event-editor {
+    --editor-inset: 16px;
+  }
+}
 .planning-editor-actions .danger {
   margin-right: auto;
 }

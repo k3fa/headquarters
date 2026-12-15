@@ -1,7 +1,17 @@
 import { textSlice } from '../textSlice'
 import type { Data, HQEvent, Task } from '../types'
-import { addDays, dateKey, displayTime } from '../utils'
-import { eventInterval, eventsOn, isOverdue, minutes, timeOf, validDate } from '../plan/logic'
+import { addDays, asDate, dateKey, displayTime } from '../utils'
+import {
+  currentMinute,
+  eventInterval,
+  eventsOn,
+  isOverdue,
+  minutes,
+  remainingConflicts,
+  timedSlotsOn,
+  timeOf,
+  validDate,
+} from '../plan/logic'
 import type { Action, Reply } from './actions'
 import { reply, taskReview } from './actions'
 import { selectedTasks } from './taskEdits'
@@ -15,7 +25,6 @@ const list = (items: string[], max = 6) =>
     .slice(0, max)
     .map((item) => '• ' + item)
     .join('\n') + (items.length > max ? '\n… and ' + (items.length - max) + ' more' : '')
-const currentMinute = (now: Date) => now.getHours() * 60 + now.getMinutes()
 const missing = (source: Source) =>
   reply('Select ' + sources[source] + ' under Add context to include it in my answer.')
 const byRank = (a: Task, b: Task) =>
@@ -76,36 +85,77 @@ function scheduleLine(event: HQEvent, date: string) {
   return [start, event.title, event.location].filter(Boolean).join(' · ')
 }
 
-function attention(tasks: Task[], events: HQEvent[], today: string, now: Date) {
+function conflictLines(events: HQEvent[], date: string, minute: number) {
+  const groups = remainingConflicts(timedSlotsOn(events, date), minute)
+  const overlaps = []
+  for (const slots of groups) {
+    let longest = slots[0]
+    for (const slot of slots.slice(1)) {
+      overlaps.push(longest.event.title + ' overlaps ' + slot.event.title)
+      if (longest.end < slot.end) longest = slot
+    }
+  }
+  return overlaps
+}
+
+// A specific calendar question should never silently answer for today or
+// include unrelated tasks. The local planner understands one civil day.
+function calendarConflicts(text: string, events: HQEvent[], today: string, now: Date) {
+  const query = text.replace(/['’]s\b/gi, '')
+  const { date, token } = parseDay(query, today)
+  const rest = query.replace(token, '')
+  if (
+    parseDay(rest, today).date ||
+    (!date && /\bconflicts?\s+(?:on|during|for)\s+(?!my\b|me\b|the calendar\b)/i.test(rest)) ||
+    /\b(?:between|until|through|weekends?|weeks?|months?|years?|days?|next|last)\b|\d/i.test(rest) ||
+    (date && !validDate(date))
+  ) {
+    return reply('I can check calendar conflicts one day at a time. Which date should I check?')
+  }
+  if (!date || date === today) {
+    const lines = conflictLines(events, today, currentMinute(now))
+    return reply(
+      lines.length
+        ? 'Calendar conflicts remaining today\n' + list(lines, 4)
+        : 'I found no ongoing or upcoming calendar conflicts today in the selected context.',
+    )
+  }
+  const label = asDate(date).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: date.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined,
+  })
+  const lines = conflictLines(events, date, 0)
+  return reply(
+    lines.length
+      ? 'Calendar conflicts for ' + label + '\n' + list(lines, 4)
+      : 'I found no calendar conflicts for ' + label + ' in the selected context.',
+  )
+}
+
+function attention(tasks: Task[], events: HQEvent[] | undefined, today: string, now: Date) {
   const overdue = tasks.filter((task) => isOverdue(task, today))
   const waiting = tasks.filter((task) => task.status === 'Waiting' && !isOverdue(task, today))
   const due = tasks.filter((task) => task.date === today && task.status !== 'Waiting')
   const priority = tasks.filter(
     (task) => task.priority && task.status !== 'Waiting' && (!task.date || task.date > today),
   )
-  const busy = eventsOn(events, today)
-    .filter((event) => !event.allDay && eventInterval(event, today).end > currentMinute(now))
-    .sort((a, b) => eventInterval(a, today).start - eventInterval(b, today).start)
-  const overlaps = []
-  let longest: HQEvent | undefined
-  for (const event of busy) {
-    if (longest && eventInterval(longest, today).end > eventInterval(event, today).start) {
-      overlaps.push(longest.title + ' overlaps ' + event.title)
-    }
-    if (!longest || eventInterval(longest, today).end < eventInterval(event, today).end) longest = event
-  }
+  const overlaps = events ? conflictLines(events, today, currentMinute(now)) : []
   const group = (heading: string, entries: Task[]) =>
     entries.length ? heading + '\n' + list(entries.map(taskLine), 4) : ''
   return (
     [
       group('Overdue', overdue),
-      overlaps.length ? 'Calendar conflicts\n' + list(overlaps, 4) : '',
+      overlaps.length ? 'Calendar conflicts remaining today\n' + list(overlaps, 4) : '',
       group('Due today', due),
       group('Waiting for a response', waiting),
       group('Other priorities', priority),
     ]
       .filter(Boolean)
-      .join('\n\n') || 'I found no urgent items in the context you selected.'
+      .join('\n\n') ||
+    'I found no items needing attention in the selected context.' +
+      (events ? ' Calendar checks cover ongoing and upcoming conflicts today.' : '')
   )
 }
 
@@ -190,6 +240,12 @@ export function localReply(
     if (command && !flexibleFocus) return command
   }
   const today = dateKey(now)
+  const wantsTime = /\b(?:focus|free time|free slot|find time|available time|am I free)\b/i.test(text)
+  if (!wantsTime && /\bconflicts?\b/i.test(text) && !/\b(?:attention|urgent|overdue|waiting)\b/i.test(text)) {
+    return scope.sources.includes('calendar')
+      ? calendarConflicts(text, data.events, today, now)
+      : reply('Choose Calendar in Context so I can check for conflicts.')
+  }
   const explicitDate = parseDay(text, today).date
   const date = explicitDate || today
   if (!validDate(date)) return reply('That date isn’t valid. Try “tomorrow” or a date in YYYY-MM-DD format.')
@@ -197,7 +253,7 @@ export function localReply(
   const hasEvents = scope.sources.includes('calendar')
   const tasks = selectedTasks(data, scope, false).sort(byRank)
   const events = hasEvents ? data.events : []
-  if (/\b(?:focus|free time|free slot|find time|available time|am I free)\b/i.test(text)) {
+  if (wantsTime) {
     if (!hasEvents) return missing('calendar')
     const { duration } = parseLength(text, 45)
     if (!Number.isInteger(duration) || duration <= 0 || duration > 480) {
@@ -229,7 +285,7 @@ export function localReply(
   }
   if (/\b(?:attention|urgent|overdue|waiting|conflicts?)\b/i.test(text)) {
     if (!hasTasks && !hasEvents) return missing('tasks')
-    return reply(attention(tasks, events, today, now))
+    return reply(attention(tasks, hasEvents ? events : undefined, today, now))
   }
   const records = browse(text, data, scope)
   if (records) return records

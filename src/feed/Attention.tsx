@@ -1,6 +1,7 @@
 import { CalendarClock, CalendarDays, ClockAlert, Hourglass } from 'lucide-react'
 import { useMemo } from 'react'
 import { useHQ } from '../store'
+import { currentMinute } from '../plan/logic'
 import { PageTitle } from '../ui'
 import { displayTime, pageNames } from '../utils'
 import { BriefPanel, dayLabel, RowTitle } from './shared'
@@ -29,7 +30,7 @@ function AttentionRow({
     item.source,
     brief ? reason : '',
     date && reason !== 'Due today' ? dayLabel(date, today) : '',
-    time ? displayTime(time) : '',
+    link.kind === 'calendar' && link.inProgress ? 'In progress' : time ? displayTime(time) : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -93,8 +94,9 @@ function AttentionRow({
 }
 
 export function AttentionPanel() {
-  const { data, today } = useHQ()
-  const items = useMemo(() => attentionItems(data, today), [data, today])
+  const { data, today, now } = useHQ()
+  const minute = currentMinute(now)
+  const items = useMemo(() => attentionItems(data, today, false, minute), [data, today, minute])
   return (
     <BriefPanel page="attention" count={items.length}>
       {items.slice(0, 3).map((item) => (
@@ -106,8 +108,9 @@ export function AttentionPanel() {
 }
 
 export function Attention() {
-  const { data, today, go, target } = useHQ()
-  const items = attentionItems(data, today, true)
+  const { data, today, now, go, target } = useHQ()
+  const minute = currentMinute(now)
+  const items = useMemo(() => attentionItems(data, today, true, minute), [data, today, minute])
   const dismissed = new Set(data.dismissed)
   const showDismissed = target === 'dismissed'
   const hidden = items.filter((item) => dismissed.has(item.id))
@@ -116,7 +119,7 @@ export function Attention() {
     <div className="feed-page">
       <PageTitle
         title={pageNames.attention}
-        subtitle="Tasks, milestones and calendar conflicts in this workspace."
+        subtitle="Tasks, milestones and calendar conflicts still ahead or in progress today."
       >
         {(hidden.length > 0 || showDismissed) && (
           <button className="btn" onClick={() => go('attention', showDismissed ? '' : 'dismissed')}>
