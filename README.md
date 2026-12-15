@@ -1,5 +1,9 @@
 # Headquarters
 
+**[Download Headquarters 0.5.2 for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.5.2)** · Beta
+
+Mac users can connect Mail, Calendar and Drive folders, then see a suggested work plan and feed. The [v0.5.2 source tag](https://github.com/k3fa/headquarters/tree/v0.5.2) matches the source shipped in every download. The Mac beta is ad hoc signed and has not been notarized by Apple.
+
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
