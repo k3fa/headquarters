@@ -153,18 +153,18 @@ async function receive(host, url, limit, timeout) {
 
 function privateDownload(host, zip) {
   const dir = dirname(zip)
-  requireValid(isAbsolute(zip) && zip === join(dir, 'Update.zip'), 'location')
+  requireValid(isAbsolute(zip) && zip === join(dir, 'Update.zip'), 'temporary')
   requireValid(
     /^HeadquartersUpdate-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(basename(dir)),
-    'location',
+    'temporary',
   )
   const folder = lstatSync(dir)
   requireValid(
     folder.isDirectory() && folder.uid === process.getuid() && (folder.mode & 0o077) === 0,
-    'location',
+    'temporary',
   )
-  requireValid(dirname(realpathSync(dir)) === realpathSync(host.temp), 'location')
-  requireValid(!lstatSync(zip, { throwIfNoEntry: false }), 'location')
+  requireValid(dirname(realpathSync(dir)) === realpathSync(host.temp), 'temporary')
+  requireValid(!lstatSync(zip, { throwIfNoEntry: false }), 'temporary')
   return folder
 }
 
@@ -181,7 +181,12 @@ async function download(host, zip, app, current, arch, releases, key) {
   ])
   requireValid(pinned.trim() === releases, 'unavailable')
   const base = 'https://raw.githubusercontent.com/' + repo[1] + '/' + repo[2] + '/downloads/'
-  const directory = privateDownload(host, zip)
+  let directory
+  try {
+    directory = privateDownload(host, zip)
+  } catch {
+    throw new Failure('temporary')
+  }
   const info = await receive(host, base + 'latest.json', 4096, 15000)
   const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(info))
   requireValid(manifest && Object.keys(manifest).length === 3 && typeof manifest.version === 'string')
@@ -199,11 +204,15 @@ async function download(host, zip, app, current, arch, releases, key) {
   requireValid(result.version === manifest.version)
   // No bytes reach disk until the signature, architecture and version match.
   // The native owner deletes its private folder on cancel, failure or staging.
-  requireValid(sameEntry(dirname(zip), directory), 'location')
-  const fd = openSync(zip, 'wx', 0o600)
-  const file = fstatSync(fd)
+  let fd,
+    file,
+    saved = false
   try {
+    requireValid(sameEntry(dirname(zip), directory), 'temporary')
+    fd = openSync(zip, 'wx', 0o600)
+    file = fstatSync(fd)
     writeFileSync(fd, bytes)
+    saved = true
     const quarantine =
       '0083;' + Math.floor(Date.now() / 1000).toString(16) + ';Headquarters;' + randomUUID().toUpperCase()
     host.run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', quarantine, zip])
@@ -211,11 +220,13 @@ async function download(host, zip, app, current, arch, releases, key) {
     requireValid(value.trim() === quarantine, 'unavailable')
     return result
   } catch {
-    const now = lstatSync(zip, { throwIfNoEntry: false })
-    if (now?.dev === file.dev && now.ino === file.ino) unlinkSync(zip)
-    throw new Failure('unavailable')
+    if (file) {
+      const now = lstatSync(zip, { throwIfNoEntry: false })
+      if (now?.dev === file.dev && now.ino === file.ino) unlinkSync(zip)
+    }
+    throw new Failure(saved ? 'unavailable' : 'temporary')
   } finally {
-    closeSync(fd)
+    if (fd !== undefined) closeSync(fd)
   }
 }
 
@@ -295,23 +306,58 @@ function verifyBundle(run, app, version, arch) {
   run('/usr/bin/codesign', ['--verify', '--strict', join(app, 'Contents/Resources/runtime/node')])
 }
 
-function installedApp(host, app, current, arch) {
+// Resolve the running bundle, never search for another installed copy. A Mac
+// may present the same Applications directory through different volume paths.
+// Keep all staging, replacement and recovery on the running copy's volume.
+function installationPath(home, supplied) {
+  requireValid(isAbsolute(supplied) && !supplied.split('/').includes('..'), 'outside')
+  const target = join(supplied, '.')
+  if (target.includes('/AppTranslocation/')) throw new Failure('temporaryApp')
+  const root = dirname(target)
+  const system = '/Applications'
+  const personal = join(home, 'Applications')
+  const data = '/System/Volumes/Data/Applications'
+  const mounted = /^\/Volumes\/[^/]+\/Applications$/.test(root)
+  const where = target.startsWith('/Volumes/') ? 'mounted' : 'outside'
+  const ordinary = root === personal || root === system || root === data || mounted
+  // A home-directory alias can be expanded by the launcher or by Node.
+  requireValid(ordinary || root === join(realpathSync(home), 'Applications'), where)
+  requireValid(/^Headquarters(?: [1-9]\d*| \([1-9]\d*\))?\.app$/.test(basename(target)), 'name')
+  requireValid(lstatSync(target).isDirectory() && lstatSync(root).isDirectory(), 'installed')
+  const path = realpathSync(target)
+  requireValid(!path.includes('/AppTranslocation/'), 'temporaryApp')
+  const parent = dirname(path)
+  // Never treat an arbitrary symlinked directory as an Applications folder.
+  requireValid(
+    parent === system ||
+      parent === data ||
+      parent === join(realpathSync(home), 'Applications') ||
+      (mounted && parent === root),
+    where,
+  )
+  return path
+}
+
+function installedApp(host, supplied, current, arch) {
   requireValid(host.platform === 'darwin', 'unavailable')
   requireValid(host.arch === arch && ['x86_64', 'arm64'].includes(arch), 'architecture')
-  requireValid(
-    [join('/Applications', appName), join(host.home, 'Applications', appName)].includes(app),
-    'location',
-  )
+  const app = installationPath(host.home, supplied)
   const resources = join(app, 'Contents/Resources')
+  const installed = lstatSync(app)
   requireValid(
-    realpathSync(app) === app &&
-      host.script === join(resources, 'updater/update.mjs') &&
-      host.executable === join(resources, 'runtime/node'),
-    'location',
+    installed.isDirectory() &&
+      realpathSync(host.script) === join(resources, 'updater/update.mjs') &&
+      realpathSync(host.executable) === join(resources, 'runtime/node'),
+    'installed',
   )
-  accessSync(dirname(app), constants.W_OK)
-  verifyBundle(host.run, app, current, arch)
-  return lstatSync(app)
+  try {
+    verifyBundle(host.run, app, current, arch)
+  } catch (error) {
+    if (error instanceof Failure && error.message === 'architecture') throw error
+    throw new Failure('installed')
+  }
+  requireValid(sameEntry(app, installed), 'installed')
+  return { app, installed }
 }
 
 function swapAndOpen(host, app, installed, next, backup, version, arch) {
@@ -352,10 +398,10 @@ export function processExists(pid) {
 }
 
 export async function runUpdate(args, host) {
-  const [mode, zip, app, current, arch, token, version, pid] = args
+  const [mode, zip, supplied, current, arch, token, version, pid] = args
   let scratch,
     ready = false,
-    reason = 'location'
+    reason = 'installed'
   try {
     requireValid(
       (mode === 'check' && args.length === 5) ||
@@ -366,9 +412,8 @@ export async function runUpdate(args, host) {
     const alive = () =>
       Number.isSafeInteger(parent) && parent > 1 && parent === host.parent() && host.exists(parent)
     if (mode === 'install') requireValid(alive(), 'busy')
-    const installed = installedApp(host, app, current, arch)
-    reason = 'unavailable'
-    const key = readFileSync(join(dirname(host.script), 'public.pem'))
+    const { app, installed } = installedApp(host, supplied, current, arch)
+    const key = readFileSync(join(app, 'Contents/Resources/updater/public.pem'))
     reason = 'invalid'
     if (mode === 'download') return host.reply(await download(host, zip, app, current, arch, args[5], key))
     const { bytes, stat } = readCandidate(zip)
@@ -376,9 +421,13 @@ export async function runUpdate(args, host) {
     if (mode === 'check') return host.reply(result)
     requireValid(result.token === token && result.version === version)
     requireValid(alive(), 'busy')
-    reason = 'location'
-    scratch = mkdtempSync(join(dirname(app), '.Headquarters-'))
-    reason = 'invalid'
+    // No parent write is needed to check a version or verify a ZIP. Attempt
+    // the real staging operation only after the user confirms installation.
+    try {
+      scratch = mkdtempSync(join(dirname(app), '.Headquarters-'))
+    } catch (error) {
+      throw new Failure(error.code === 'EROFS' ? 'readonly' : 'replace')
+    }
     const next = stage(host, scratch, zip, bytes, stat, version, arch)
     requireValid(alive() && sameEntry(app, installed), 'busy')
     host.reply({ ready: true })
@@ -400,7 +449,16 @@ export async function runUpdate(args, host) {
   }
 }
 
-if (process.argv[1] === script) {
+// Node resolves its module URL even when Launch Services used a home alias.
+function isEntrypoint() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === script
+  } catch {
+    return false
+  }
+}
+
+if (isEntrypoint()) {
   const home = homedir()
   const originalParent = process.ppid
   runUpdate(process.argv.slice(2), {

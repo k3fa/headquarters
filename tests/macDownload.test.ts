@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -48,8 +51,10 @@ function release(arch: string, version = newer) {
 
 type Reply = { version?: string; token?: string; error?: string }
 function fixture(t: TestContext, arch = 'arm64') {
-  const home = mkdtempSync(join(tmpdir(), 'hq-fetch-'))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const root = mkdtempSync(join(tmpdir(), 'hq-fetch-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const home = join(root, 'home')
+  mkdirSync(home)
   const app = join(home, 'Applications/Headquarters.app')
   const folder = join(home, 'HeadquartersUpdate-' + randomUUID())
   const zip = join(folder, 'Update.zip')
@@ -58,6 +63,7 @@ function fixture(t: TestContext, arch = 'arm64') {
   const candidate = release(arch)
   mkdirSync(folder, { mode: 0o700 })
   mkdirSync(dirname(script), { recursive: true })
+  writeFileSync(script, '// synthetic updater')
   writeFileSync(join(dirname(script), 'public.pem'), publicKey.export({ type: 'spki', format: 'pem' }))
   for (const file of [executable, join(app, 'Contents/MacOS/Headquarters')]) {
     mkdirSync(dirname(file), { recursive: true })
@@ -98,10 +104,10 @@ function fixture(t: TestContext, arch = 'arm64') {
   }
   let responder = (url: string): Response =>
     url === base + 'latest.json' ? Response.json(manifest) : new Response(new Uint8Array(candidate.bytes))
-  async function download(custom?: typeof responder, source = releases) {
+  async function download(custom?: typeof responder, source = releases, appPath = app) {
     if (custom) responder = custom
     const before = replies.length
-    await runUpdate(['download', zip, app, current, arch, source], host)
+    await runUpdate(['download', zip, appPath, current, arch, source], host)
     assert.equal(replies.length, before + 1)
     return replies.at(-1)!
   }
@@ -150,6 +156,132 @@ test('a current or newer installation does not request a ZIP', async (t) => {
   )
   assert.equal(existsSync(f.zip), false)
 })
+
+test('checking a current app does not require write access to Applications', async (t) => {
+  if (process.platform === 'win32' || process.getuid() === 0) return t.skip('Requires POSIX permissions')
+  const f = fixture(t)
+  const apps = dirname(f.app)
+  const original = statSync(apps).mode & 0o777
+  f.manifest.version = current
+  chmodSync(apps, 0o555)
+  try {
+    assert.deepEqual(await f.download(), { error: 'current' })
+    assert.deepEqual(
+      f.requests.map((r) => r.url),
+      [base + 'latest.json'],
+    )
+    assert.equal(existsSync(f.zip), false)
+  } finally {
+    chmodSync(apps, original)
+  }
+})
+
+test('a home alias and a resolved temporary folder still refer to the same installed app', async (t) => {
+  const f = fixture(t)
+  const alias = join(dirname(f.host.home), 'Home alias')
+  symlinkSync(f.host.home, alias, 'dir')
+  f.host.home = alias
+  f.host.temp = alias
+  f.host.script = realpathSync(f.host.script)
+  f.host.executable = realpathSync(f.host.executable)
+  const app = join(alias, 'Applications/Headquarters.app')
+  assert.deepEqual(await f.download(undefined, releases, app), { version: newer, token: f.candidate.token })
+  assert.deepEqual(readFileSync(f.zip), f.candidate.bytes)
+})
+
+test('the running path distinguishes temporary, mounted, ordinary and renamed copies', async (t) => {
+  const f = fixture(t)
+  const { home } = f.host
+  for (const [app, error] of [
+    [join(home, 'T/AppTranslocation', randomUUID(), 'd/Headquarters.app'), 'temporaryApp'],
+    [join('/Volumes', 'Fixture-' + randomUUID(), 'Headquarters.app'), 'mounted'],
+    [join(home, 'Downloads/Headquarters.app'), 'outside'],
+    [join(home, 'Applications/Headquarters copy.app'), 'name'],
+    [join(home, 'Applications/Headquarters 2A.app'), 'name'],
+  ]) {
+    assert.deepEqual(await f.download(undefined, releases, app), { error })
+  }
+  assert.equal(f.requests.length, 0)
+  assert.equal(existsSync(f.zip), false)
+})
+
+test('an app symlink remains invalid even when the script and runtime match the target', async (t) => {
+  const f = fixture(t)
+  const target = join(f.host.home, 'Original.app')
+  renameSync(f.app, target)
+  symlinkSync(target, f.app, 'dir')
+  f.host.script = realpathSync(f.host.script)
+  f.host.executable = realpathSync(f.host.executable)
+  assert.deepEqual(await f.download(), { error: 'installed' })
+  assert.equal(f.requests.length, 0)
+  assert.equal(existsSync(f.zip), false)
+})
+
+test('failed installed app verification reports no private diagnostic or path and never fetches', async (t) => {
+  for (const command of ['/usr/bin/plutil', '/usr/bin/codesign']) {
+    const f = fixture(t)
+    const run = f.host.run
+    f.host.run = (cmd, args) => {
+      if (cmd === command) throw new Error('Sensitive verification details for ' + f.app)
+      return run(cmd, args)
+    }
+    assert.deepEqual(await f.download(), { error: 'installed' })
+    assert.equal(f.requests.length, 0)
+  }
+})
+
+test('a mismatched installed identity, running script or runtime stops before the network', async (t) => {
+  const f = fixture(t)
+  f.plist.CFBundleIdentifier = 'invalid.example.other'
+  assert.deepEqual(await f.download(), { error: 'installed' })
+  f.plist.CFBundleIdentifier = 'app.headquarters.daybook'
+  for (const field of ['script', 'executable'] as const) {
+    const original = f.host[field]
+    f.host[field] = join(f.host.home, 'different-' + field)
+    writeFileSync(f.host[field], readFileSync(original), { mode: 0o755 })
+    assert.deepEqual(await f.download(), { error: 'installed' })
+    f.host[field] = original
+  }
+  assert.equal(f.requests.length, 0)
+})
+
+test('a mismatched or missing private download directory is a temporary storage failure', async (t) => {
+  const f = fixture(t)
+  const parent = f.host.temp
+  f.host.temp = dirname(parent)
+  assert.deepEqual(await f.download(), { error: 'temporary' })
+  f.host.temp = parent
+  rmSync(dirname(f.zip), { recursive: true })
+  assert.deepEqual(await f.download(), { error: 'temporary' })
+  assert.equal(f.requests.length, 0)
+})
+
+test('changing the private folder during a transfer never writes into its replacement', async (t) => {
+  const f = fixture(t)
+  const folder = dirname(f.zip)
+  const reply = await f.download((url) => {
+    if (url.endsWith('.json')) return Response.json(f.manifest)
+    renameSync(folder, folder + '-old')
+    mkdirSync(folder, { mode: 0o700 })
+    return new Response(new Uint8Array(f.candidate.bytes))
+  })
+  assert.deepEqual(reply, { error: 'temporary' })
+  assert.equal(existsSync(f.zip), false)
+})
+
+test('a private folder write error is distinct from an invalid download', async (t) => {
+  if (process.platform === 'win32' || process.getuid() === 0) return t.skip('Requires POSIX permissions')
+  const f = fixture(t)
+  chmodSync(dirname(f.zip), 0o500)
+  try {
+    assert.deepEqual(await f.download(), { error: 'temporary' })
+    assert.equal(f.requests.length, 2)
+    assert.equal(existsSync(f.zip), false)
+  } finally {
+    chmodSync(dirname(f.zip), 0o700)
+  }
+})
+
 test('only the release repository pinned by the installed bundle is eligible', async (t) => {
   const f = fixture(t)
   assert.deepEqual(await f.download(undefined, 'https://github.com/example/other/releases'), {
@@ -236,6 +368,6 @@ test('failed quarantine removes only the new file and existing paths are never o
   const old = join(dirname(f.zip), 'existing')
   writeFileSync(old, 'keep me')
   symlinkSync(old, f.zip)
-  assert.deepEqual(await f.download(), { error: 'location' })
+  assert.deepEqual(await f.download(), { error: 'temporary' })
   assert.equal(readFileSync(old, 'utf8'), 'keep me')
 })

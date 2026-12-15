@@ -2,9 +2,12 @@ import { expect, test as base, type Page } from '@playwright/test'
 import { empty } from '../src/sample'
 
 type Request =
-  { action: 'updateInfo' | 'downloadUpdate' | 'cancelUpdate' } | { action: 'installUpdate'; version: string }
+  | { action: 'updateInfo' | 'releases' | 'downloadUpdate' | 'cancelUpdate' }
+  | { action: 'installUpdate'; version: string }
 type Updater = {
   calls: Request[]
+  info: { version: string; build: string; arch: string; releases: boolean; autoUpdate: boolean }
+  open: () => unknown
   download: () => unknown
   install: () => unknown
 }
@@ -26,6 +29,8 @@ const test = base.extend<{ updater: Updater }>({
   updater: async ({ page, context, baseURL }, use) => {
     const updater: Updater = {
       calls: [],
+      info: { version: '0.5.0', build: '500', arch: 'arm64', releases: true, autoUpdate: true },
+      open: () => ({ opened: true }),
       download: () => {
         throw new Error('current')
       },
@@ -52,7 +57,9 @@ const test = base.extend<{ updater: Updater }>({
       updater.calls.push(request)
       switch (request.action) {
         case 'updateInfo':
-          return { version: '0.5.0', build: '500', arch: 'arm64', releases: true, autoUpdate: true }
+          return updater.info
+        case 'releases':
+          return updater.open()
         case 'downloadUpdate':
           return updater.download()
         case 'cancelUpdate':
@@ -225,4 +232,95 @@ test('unsaved drafts block the button and the dedicated update menu without a de
   await page.getByRole('button', { name: 'Daily brief', exact: true }).click()
   await expect(brief).toHaveValue('A second unsaved draft')
   expect(updater.calls).toEqual([metadata, metadata])
+})
+
+test('the recovery instructions distinguish running locations, app verification and download storage', async ({
+  page,
+  updater,
+}) => {
+  await page.goto('/#/settings/updates')
+  const alert = page.getByRole('alert')
+  for (const [code, phrase] of [
+    ['mounted', 'running from a mounted disk'],
+    ['temporaryApp', 'opened Headquarters from a temporary location'],
+    ['outside', 'running outside Applications'],
+    ['name', 'This copy has a different name'],
+    ['temporary', 'couldn’t save the update in a private folder'],
+    ['installed', 'couldn’t verify the installed app'],
+  ]) {
+    updater.download = () => {
+      throw new Error(code)
+    }
+    await check(page).press('Enter')
+    await expect(alert).toContainText(phrase)
+    await expect(check(page)).toBeFocused()
+    if (code === 'temporary' || code === 'installed') {
+      await expect(alert).toContainText('Headquarters-Mac-Apple-Silicon.zip')
+      await expect(alert).toContainText(
+        code === 'temporary' ? 'Choose update ZIP…' : 'replace Headquarters.app',
+      )
+    }
+  }
+  expect(updater.calls).toEqual([metadata, ...Array(6).fill(download)])
+})
+
+test('a failed replacement keeps the Intel recovery instructions while opening releases and clears them on a new check', async ({
+  page,
+  updater,
+}) => {
+  updater.info.arch = 'x86_64'
+  updater.download = () => ({ version: install.version })
+  updater.install = () => {
+    throw new Error('readonly')
+  }
+  await page.goto('/#/settings/updates')
+  await check(page).click()
+  const alert = page.getByRole('alert')
+  const link = page.getByRole('button', { name: 'View releases', exact: true })
+  await expect(alert).toContainText('couldn’t replace the app in this folder')
+  await expect(alert).toContainText('Headquarters-Mac-Intel.zip')
+  await expect(alert).toContainText('in your home folder')
+  await expect(check(page)).toBeFocused()
+  const original = await alert.innerText()
+  updater.open = () => {
+    throw new Error('link')
+  }
+  for (let i = 0; i < 2; i++) {
+    await link.press('Enter')
+    await expect(alert).toHaveText(original + ' Couldn’t open GitHub. Try View releases again.')
+    await expect(link).toBeFocused()
+  }
+  updater.open = () => ({ opened: true })
+  await link.click()
+  await expect(link).toBeFocused()
+  await expect(alert).toHaveText(original)
+  updater.download = () => {
+    throw new Error('current')
+  }
+  await check(page).click()
+  await expect(page.getByText(current, { exact: true })).toBeVisible()
+  await expect(alert).toHaveCount(0)
+  expect(updater.calls).toEqual([
+    metadata,
+    download,
+    install,
+    ...Array(3).fill({ action: 'releases' }),
+    download,
+  ])
+})
+
+test('a build without a release link gives usable replacement instructions', async ({ page, updater }) => {
+  updater.info.releases = false
+  updater.download = () => ({ version: install.version })
+  updater.install = () => {
+    throw new Error('replace')
+  }
+  await page.goto('/#/settings')
+  await check(page).click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('signed Apple silicon ZIP')
+  await expect(alert).not.toContainText('View releases')
+  await expect(alert).not.toContainText('in your home folder')
+  await expect(page.getByRole('button', { name: 'View releases' })).toHaveCount(0)
+  expect(updater.calls).toEqual([metadata, download, install])
 })

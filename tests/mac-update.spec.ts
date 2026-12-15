@@ -191,7 +191,10 @@ test.describe('Mac app updates', () => {
     for (const [code, message] of [
       ['current', 'This version is already installed.'],
       ['older', 'This ZIP is older than your installed version. Choose a newer release.'],
-      ['location', 'Move Headquarters to Applications, reopen it and try again.'],
+      [
+        'location',
+        'Headquarters couldn’t update this copy. Click View releases and download Headquarters-Mac-Apple-Silicon.zip. Quit Headquarters and unzip the download. In Finder, replace Headquarters.app in Applications with the new copy, then open it from Applications.',
+      ],
       ['architecture', 'Choose the Apple silicon ZIP for this Mac.'],
       ['invalid', 'This update couldn’t be verified. Download the ZIP again from the latest release.'],
     ]) {

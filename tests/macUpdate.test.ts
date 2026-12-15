@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -128,10 +131,10 @@ test('reject unsigned, modified or malformed files and unsafe even if signed ZIP
 })
 
 type Reply = { error?: string; version?: string; token?: string; ready?: boolean }
-function fixture(t: TestContext) {
+function fixture(t: TestContext, name = 'Headquarters.app') {
   const home = scratch(t)
   const folder = join(home, 'Applications'),
-    app = join(folder, 'Headquarters.app')
+    app = join(folder, name)
   const zip = join(home, 'HQ (1).zip')
   const script = join(app, 'Contents/Resources/updater/update.mjs')
   const executable = join(app, 'Contents/Resources/runtime/node')
@@ -145,7 +148,13 @@ function fixture(t: TestContext) {
     }
   }
   extract(contents(old), folder)
+  if (name !== 'Headquarters.app') {
+    renameSync(join(folder, 'Headquarters.app'), app)
+    // A second copy can coexist in the same folder. Never replace it.
+    extract(contents('0.3.0'), folder)
+  }
   mkdirSync(dirname(script))
+  writeFileSync(script, '// synthetic updater')
   writeFileSync(join(dirname(script), 'public.pem'), pem)
   writeFileSync(zip, signed())
   const version = (root = app) =>
@@ -218,7 +227,42 @@ test('only a fresh signed candidate is staged, readiness precedes quit and the p
     attrs.map((a) => a[3]),
     ['30303833', '30303833'],
   )
-  assert.deepEqual(f.commands.at(-1), ['/usr/bin/open', '-n', f.app])
+  assert.deepEqual(f.commands.at(-1), ['/usr/bin/open', '-n', realpathSync(f.app)])
+})
+
+for (const name of ['Headquarters 2.app', 'Headquarters (2).app']) {
+  test('updating ' + name + ' replaces and opens only the running copy', async (t) => {
+    const f = fixture(t, name)
+    const sibling = join(f.folder, 'Headquarters.app')
+    const before = statSync(sibling)
+    const result = await f.check()
+    assert.equal(result.version, next)
+    assert.deepEqual(await f.install(result.token!), { ready: true })
+    assert.equal(f.version(), next)
+    assert.equal(f.version(sibling), '0.3.0')
+    assert.equal(statSync(sibling).ino, before.ino)
+    assert.deepEqual(f.commands.at(-1), ['/usr/bin/open', '-n', realpathSync(f.app)])
+  })
+}
+
+test('a write-denied Applications folder permits verification and refuses staging before quit', async (t) => {
+  if (process.platform === 'win32' || process.getuid() === 0) return t.skip('Requires POSIX permissions')
+  const f = fixture(t)
+  const original = statSync(f.folder).mode & 0o777
+  chmodSync(f.folder, 0o555)
+  try {
+    const result = await f.check()
+    assert.equal(result.version, next)
+    assert.deepEqual(await f.install(result.token!), { error: 'replace' })
+    assert.equal(f.version(), old)
+    assert.deepEqual(readdirSync(f.folder), ['Headquarters.app'])
+    assert.equal(
+      f.commands.some(([command]) => ['/usr/bin/ditto', '/usr/bin/open'].includes(command)),
+      false,
+    )
+  } finally {
+    chmodSync(f.folder, original)
+  }
 })
 
 test('swapped files, links and oversized archives fail before extraction without disclosing paths', async (t) => {
@@ -281,7 +325,13 @@ test('Launch Services rejection restores the old bundle before opening the previ
   f.settings.failOpen = true
   assert.deepEqual(await f.install((await f.check()).token!), { ready: true })
   assert.equal(f.version(), old)
-  assert.deepEqual(f.commands.at(-1), ['/usr/bin/open', '-n', f.app, '--args', '--hq-update-failed'])
+  assert.deepEqual(f.commands.at(-1), [
+    '/usr/bin/open',
+    '-n',
+    realpathSync(f.app),
+    '--args',
+    '--hq-update-failed',
+  ])
 })
 
 test('the updater notices a real process exit even with an unchanged original PID', async () => {

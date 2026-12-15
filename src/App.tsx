@@ -305,7 +305,8 @@ function Workspace() {
     }
   }
   const unread = recentUpdates(data, today).some((x) => !x.read)
-  useEffect(() => {
+  // Native menu requests can arrive immediately after the first paint.
+  useLayoutEffect(() => {
     function keys(e: KeyboardEvent) {
       if (document.querySelector('dialog[open]') || e.isComposing) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

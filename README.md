@@ -1,9 +1,5 @@
 # Headquarters
 
-**[Download Headquarters 0.5.1 for Mac, Windows or Linux](https://github.com/k3fa/headquarters/releases/tag/v0.5.1)** · Beta
-
-Mac users can connect Mail, Calendar and Drive folders, then see a suggested work plan and feed. The [v0.5.1 source tag](https://github.com/k3fa/headquarters/tree/v0.5.1) matches the source shipped in every download. The Mac beta is ad hoc signed and has not been notarized by Apple.
-
 A private, local-first daily workspace with a planner, a personal feed and a chat that proposes changes for review. You can get started offline. You do not need a Headquarters account.
 
 ## Get started on Mac
@@ -19,11 +15,13 @@ A private, local-first daily workspace with a planner, a personal feed and a cha
 
 ## Updating the Mac app
 
-Version 0.5.1 fixes a Mac crash while finding Apple Mail accounts or reading a mailbox. From 0.5.0, choose **Headquarters → Check for Updates…** before trying **Find accounts** again. After reopening, check that Settings shows version 0.5.1 (build 501). Keep Apple Mail open during discovery and syncing.
+**If the updater asks you to move an app that’s already in Applications**, export an encrypted backup in Settings. Download the Mac ZIP for your processor from the [0.5.2 release](https://github.com/k3fa/headquarters/releases/tag/v0.5.2). Quit Headquarters with Command-Q. Unzip the download in Finder and drag Headquarters.app into the same Applications folder. Choose **Replace**, open the new copy from Applications and confirm **0.5.2 (build 502)** in **Settings → App updates**.
+
+Version 0.5.2 separates checks for the installed app, temporary storage and replacement permissions. It includes the 0.5.1 fix for a crash while finding Apple Mail accounts or reading a mailbox. Keep Apple Mail open during discovery and syncing.
 
 In 0.5.0 and later choose **Headquarters → Check for Updates…** or **Settings → App updates → Check for updates**. The app checks the public GitHub downloads branch over HTTPS. If a newer release is available, Headquarters downloads the Mac build for the installed architecture and verifies its checksum and Ed25519 release signature. Review the version and select **Install and Reopen**. You can cancel before installation. The previous copy is retained for recovery. You can also use **Choose update ZIP…** with an intact, signed download.
 
-The updater runs on demand. It never asks for a GitHub token or sends your workspace anywhere. The installed copy must be named Headquarters.app in Applications or your personal Applications folder, with permission to replace it. Save unfinished edits first. Keep a backup and respect macOS security warnings. If macOS prevents an update, keep the last working copy and use the verified manual download when permitted.
+The updater runs on demand. It never asks for a GitHub token or sends your workspace anywhere. Keep Headquarters.app in Applications on your Mac, in your home folder’s Applications folder, or in Applications at the root of a writable volume. The updater recognizes Finder’s numbered copies and replaces only the running copy. Checking for an update does not require write access to Applications. Installing one does. Save unfinished edits first. Keep a backup and respect macOS security warnings. If macOS prevents an update, keep the last working copy and use the verified manual download when permitted.
 
 The release signature is separate from Apple Developer ID signing and notarization. The Mac app does not check for new versions in the background.
 

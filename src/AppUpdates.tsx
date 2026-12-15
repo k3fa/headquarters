@@ -23,12 +23,57 @@ const verificationFailure =
 const linkFailure = 'Couldn’t open GitHub. Try again or choose a ZIP you already downloaded.'
 const saveFirst = 'Finish saving your workspace before updating.'
 
+const retryLink = 'Couldn’t open GitHub. Try View releases again.'
+
+function recoveryMessage(code: unknown, installed: Info) {
+  const silicon = installed.arch === 'arm64'
+  const file = silicon ? 'Headquarters-Mac-Apple-Silicon.zip' : 'Headquarters-Mac-Intel.zip'
+  const source = installed.releases
+    ? 'Click View releases and download ' + file + '.'
+    : 'Ask whoever provided this build for a signed ' + (silicon ? 'Apple silicon' : 'Intel') + ' ZIP.'
+  const replace =
+    source +
+    ' Quit Headquarters and unzip the download. In Finder, replace Headquarters.app in Applications with the new copy, then open it from Applications.'
+  switch (code) {
+    case 'mounted':
+      return 'Headquarters is running from a mounted disk. Quit the app. In Finder, copy Headquarters.app to Applications on this Mac, then open it there and try again.'
+    case 'temporaryApp':
+      return 'macOS opened Headquarters from a temporary location. Quit the app. In Finder, move the original Headquarters.app to Applications, then open it there and try again.'
+    case 'outside':
+      return 'Headquarters is running outside Applications. Quit the app. In Finder, move Headquarters.app to Applications, then open it there and try again.'
+    case 'name':
+      return 'This copy has a different name. Quit the app. In Finder, rename the app Headquarters, keeping the .app extension, then open it there and try again.'
+    case 'temporary':
+      return (
+        'Headquarters couldn’t save the update in a private folder. ' +
+        source +
+        ' Then click Choose update ZIP… and select the downloaded file.'
+      )
+    case 'installed':
+      return 'Headquarters couldn’t verify the installed app. ' + replace
+    case 'replace':
+    case 'readonly':
+      return (
+        'Headquarters couldn’t replace the app in this folder. ' +
+        replace +
+        (code === 'readonly'
+          ? ' If Finder can’t replace it, put the new copy in the Applications folder in your home folder and open it there.'
+          : '')
+      )
+    case 'location':
+      return 'Headquarters couldn’t update this copy. ' + replace
+    default:
+      return ''
+  }
+}
+
 export function AppUpdates({ editing }: { editing: boolean }) {
   const { target, ensureCurrent, workspaceSaved, briefDraft, prompt } = useHQ()
   const { draft, pending, reviewing } = useAssistant()
   const [info, setInfo] = useState<Info>()
   const [phase, change] = useState<Phase>('idle')
   const [error, fail] = useState('')
+  const [recovery, recover] = useState('')
   const [status, announce] = useState('')
   const menu = useContext(UpdateIntent)
   const checking = useRef(false)
@@ -80,7 +125,7 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     heading.current?.closest('section')?.scrollIntoView({ block: 'center' })
   }, [target, info])
   useLayoutEffect(() => {
-    if (!error && !status) return
+    if (!recovery && !error && !status) return
     const section = heading.current?.closest('section')
     const notice = section?.querySelector<HTMLElement>('[role="alert"],[role="status"]')
     if (!notice || !section) return
@@ -89,7 +134,7 @@ export function AppUpdates({ editing }: { editing: boolean }) {
       const target = section.getBoundingClientRect().height < innerHeight - 100 ? section : notice
       target.scrollIntoView({ block: 'center' })
     }
-  }, [error, status])
+  }, [error, recovery, status])
   useLayoutEffect(() => {
     if (phase !== 'idle' || !restoreFocus.current) return
     const previous = restoreFocus.current
@@ -135,6 +180,7 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     }
     const attempt = ++token.current
     active.current = true
+    if (!link) recover('')
     fail('')
     announce('')
     checking.current = auto
@@ -170,11 +216,12 @@ export function AppUpdates({ editing }: { editing: boolean }) {
     } catch (reason) {
       if (token.current !== attempt) return
       const code = reason instanceof Error ? reason.message : reason
-      if (link) fail(linkFailure)
+      const repair = recoveryMessage(code, installed)
+      if (link) fail(recovery ? retryLink : linkFailure)
       else if (code === 'cancelled') {
         if (installing) announce('Update canceled. You’re still using version ' + installed.version + '.')
         else if (auto) announce('Update check canceled.')
-      } else if (code === 'location') fail('Move Headquarters to Applications, reopen it and try again.')
+      } else if (repair) recover(repair)
       else if (auto) {
         if (code === 'current')
           announce('You’re up to date. Headquarters ' + installed.version + ' is installed.')
@@ -273,9 +320,9 @@ export function AppUpdates({ editing }: { editing: boolean }) {
         </Dialog>
       )}
       {guard && <p role="status">{guard}</p>}
-      {error && (
+      {(recovery || error) && (
         <p className="error" role="alert">
-          {error}
+          {[recovery, error].filter(Boolean).join(' ')}
         </p>
       )}
       {status && <p role="status">{status}</p>}

@@ -179,7 +179,8 @@ typedef BOOL (^HQCurrentDocument)(void);
                 if (!current() || !result || error) {
                     [self cancel];
                     NSArray *known = @[@"current", @"older", @"invalid", @"architecture", @"location",
-                                       @"unavailable", @"busy", @"network"];
+                                       @"unavailable", @"busy", @"network", @"installed", @"replace",
+                                       @"readonly", @"mounted", @"temporaryApp", @"outside", @"name", @"temporary"];
                     reply(nil, [error isKindOfClass:NSString.class] && [known containsObject:error]
                                ? error : @"unavailable");
                     return;
@@ -221,12 +222,13 @@ typedef BOOL (^HQCurrentDocument)(void);
     [self cancel];
     NSURL *releases = hqReleasesURL();
     NSString *base = NSTemporaryDirectory();
-    if (!releases || ![base hasPrefix:@"/"] || !current()) { reply(nil, @"unavailable"); return; }
+    if (!releases || !current()) { reply(nil, @"unavailable"); return; }
+    if (![base hasPrefix:@"/"]) { reply(nil, @"temporary"); return; }
     NSURL *temp = [NSURL fileURLWithPath:base isDirectory:YES];
     NSString *name = [@"HeadquartersUpdate-" stringByAppendingString:NSUUID.UUID.UUIDString];
     NSURL *directory = [temp URLByAppendingPathComponent:name];
     const char *path = directory.fileSystemRepresentation;
-    if (!path || mkdir(path, 0700) != 0) { reply(nil, @"unavailable"); return; }
+    if (!path || mkdir(path, 0700) != 0) { reply(nil, @"temporary"); return; }
     self.downloadDirectory = directory;
     self.path = [directory URLByAppendingPathComponent:@"Update.zip"].path;
     [self run:NO releases:releases current:current reply:reply];
