@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
-  "arm64": "308d3cbcff4dffebd838ffdd418aa5b9a6aac91f53422181dc669dda73340627",
-  "x86_64": "c067e208b6b66b4d57cc78e9fbc5ffaae259f0399ae68f6d33fd222e63738ee6"
+  "version": "0.5.2",
+  "arm64": "0d7d6969e0878bb4776c255a2e173db8395f3dfac42edd3034befed88f21ef13",
+  "x86_64": "3a0c41bd33498784b2da4a53bc4c0afdb790da1c2166579dcfef780365bdc13f"
 }
